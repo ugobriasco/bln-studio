@@ -6,6 +6,7 @@ import { _electron } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { check, sleep } from "./app.js";
 import { ROOT } from "./bln1.js";
@@ -51,7 +52,10 @@ check(now, "and running again by itself");
 await sleep(3000); out("pkill", "-f", `^${EXE}`); await sleep(3000);
 
 app = await _electron.launch({ executablePath: EXE }); page = await app.firstWindow();
-await page.waitForSelector("#timeline [role=tab]", { timeout: 30000 });       // (its songs)
-check(await app.evaluate(({ app }) => app.getVersion()) === want.version, "opened: the new version, with a set");
+await page.waitForSelector("[data-drop^='row:']", { timeout: 30000 });       // (its library. The open set's songs are folded away on a low screen)
+if (SHOTS) await page.screenshot({ path: `${SHOTS}/updated.png` });
+const lib = path.join(os.homedir(), "Music", "BLN Studio"), sets = fs.readdirSync(lib).filter((x) => x.endsWith(".bln1"));
+check(sets.length === 4 && fs.existsSync(path.join(lib, "library.json")), `the library is in the Music folder: ${sets.join(", ")}`);
+check(await app.evaluate(({ app }) => app.getVersion()) === want.version, "opened: the new version, with its sets");
 await app.close(); server.close();
 process.exit();
