@@ -117,7 +117,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 
 ## Tests
 
-`npm test` = lint, build, then `test/`:
+`npm test` = lint, build, Electron itself (its first use downloads it; two tests at once would trip over each other), then `test/`:
 
 - `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
 - `clips.test.js`: Node only, clips and their files. `*.app.js`: the real app driven by Playwright. `ui` and `clips` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
