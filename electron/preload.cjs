@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// All that the page may ask of the app: how the update stands, to restart into it, and to keep the token it needs.
+// All that the page may ask of the app: its library read and written (library.js), its folder shown; how the update stands,
+// to restart into it, and to keep the token it needs.
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("updates", {
@@ -7,4 +8,10 @@ contextBridge.exposeInMainWorld("updates", {
   onAskToken: (f) => { ipcRenderer.on("update-token", f); },
   token: (text) => ipcRenderer.send("update-token", text),
   restart: () => ipcRenderer.send("update-restart"),
+});
+const answered = async (what, x) => { const { ok, error } = await ipcRenderer.invoke(what, x); if (error) throw new Error(error); return ok; };
+contextBridge.exposeInMainWorld("disk", {
+  load: () => answered("library-load"),
+  write: (change) => answered("library-write", change),
+  show: () => ipcRenderer.send("library-show"),
 });

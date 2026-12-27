@@ -90,8 +90,25 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await page.click("text=Restore ready-made sets"); check((await names()).endsWith("New set,Morgengrauen") && await page.locator("text=Restore ready-made sets").count() === 0, "restored");
   await icon("Berlin 1 2", "Delete Berlin 1 2"); await icon("New set", "Delete New set");
   for (const n of ["Morgengrauen", "Berlin 1", "Hauptraum"]) await icon(n, `Delete ${n}`);
-  await js(`localStorage.removeItem("bln-library")`); await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000);
-  check(await names() === "Berlin 2,Hauptraum,Morgengrauen,Berlin 1", "a library from before they were in it: its own sets first, then the ready-made ones");
+
+  // on the disk: a folder of .bln1 files, that one may change by hand
+  const dir = path.join(tmp, "library"), files = () => fs.readdirSync(dir).filter((x) => x.endsWith(".bln1")).sort().join(), again = async () => { await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000); };
+  check(files() === "Berlin 2.bln1" && await js("studio.st.libDir") === dir, "the library is files in a folder: one set, one file");
+  await icon("Berlin 2", "Copy it"); await sleep(200); check(files() === "Berlin 2 2.bln1,Berlin 2.bln1", "a copy: its own file");
+  fs.copyFileSync(path.join(ROOT, "public/sets/berlin-1.bln1"), path.join(dir, "From a friend.bln1")); fs.writeFileSync(path.join(dir, "notes.bln1"), "not a set"); fs.rmSync(path.join(dir, "Berlin 2 2.bln1")); fs.renameSync(path.join(dir, "Berlin 2.bln1"), path.join(dir, "Mine.bln1"));
+  await again(); check(await names() === "Berlin 1,Berlin 2" && files() === "From a friend.bln1,Mine.bln1,notes.bln1", "put there, taken away and renamed by hand: so in the app too, what isn't a set left alone");
+  fs.rmSync(path.join(dir, "notes.bln1")); await icon("Berlin 1", "Delete Berlin 1"); await sleep(200); check(files() === "Mine.bln1" && fs.readdirSync(path.join(dir, "Deleted")).some((x) => /Berlin 1/.test(x)), "deleted: kept in Deleted");
+  // the library from before the folder, in the page's IndexedDB
+  await js(`(async () => {
+    const wait = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), r = indexedDB.open("bln-studio", 1); r.onupgradeneeded = () => r.result.createObjectStore("items", { keyPath: "id" });
+    const db = await wait(r), bytes = studio.st.ready[1].bytes, s = db.transaction("items", "readwrite").objectStore("items");
+    for (const [id, made] of [["i1", 1], ["i2", 2]]) await wait(s.put({ id, name: "Old " + made, kind: "set", bytes: studio.M.renamed(bytes, "Old " + made), origin: "forked", made, versions: [{ at: 5, bytes }] }));
+    db.close(); localStorage.removeItem("bln-library-moved");
+  })()`);
+  await again(); check(await names() === "Old 2,Old 1,Berlin 2" && files() === "Mine.bln1,Old 1.bln1,Old 2.bln1" && await js("studio.st.lib[0].versions.length") === 1, "the library from before is brought over, earlier versions too");
+  await icon("Old 1", "Delete Old 1"); await sleep(200); await again(); check(await names() === "Old 2,Berlin 2", "once: what's deleted since doesn't come back");
+  fs.rmSync(dir, { recursive: true }); await again(); check((await names()).startsWith("Hauptraum,") && files().split(",").length === 4, "the folder gone: the ready-made sets again"); await icon("Hauptraum", "Open it in the grid");
+
 
   // a file: saved from the bar and from a row, imported, dropped
   const file = path.join(tmp, "out.bln1"), saved = async (to, go) => { await app.evaluate(({ session }, p) => { session.defaultSession.once("will-download", (_, item) => item.setSavePath(p)); }, to); await go(); for (let i = 0; i < 50 && !fs.existsSync(to); i++) await sleep(100); return fs.existsSync(to) && fs.statSync(to).size > 1000; };
@@ -99,7 +116,7 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await page.setInputFiles("#import", [file, path.join(ROOT, "public/sets/berlin-2.bln1"), path.join(ROOT, "package.json")]);
   await is("studio.st.lib.length === 6", "two files imported at once"); await is("studio.st.msg.err && /package.json/.test(studio.st.msg.text)", "one that isn't a set: said");
   await js(`(async () => { const d = new DataTransfer(); d.items.add(new File([studio.st.lib[3].bytes], "dropped.bln1")); document.querySelector("[data-drop=lib]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d })); })()`); await is("studio.st.lib.length === 7 && /dropped/.test(studio.st.lib[0].origin)", "a file dropped on the library");
-  await js("studio.st.dirty = true"); await icon("Morgengrauen", "Open it in the grid"); await page.click("#ask >> text=Cancel"); check(await js("studio.st.dirty && studio.st.set.name !== 'Morgengrauen'"), "changes not saved: opening another asks first"); await js("studio.st.dirty = false");
+  await js("studio.st.dirty = true"); await icon("Berlin 1", "Open it in the grid"); await page.click("#ask >> text=Cancel"); check(await js("studio.st.dirty && studio.st.set.name !== 'Berlin 1'"), "changes not saved: opening another asks first"); await js("studio.st.dirty = false");
 
   // the sidebar: its sections one under the other, folded, resized, kept
   const tall = (k) => page.locator(`[data-size=${k}]`).evaluate((e) => Math.round(e.getBoundingClientRect().height)), gaps = () => js(`(() => { const r = [...document.querySelector("aside").children].filter((e) => e.offsetHeight > 8 && e.dataset.size !== "rest").map((e) => e.getBoundingClientRect()); return r.slice(1).every((x, i) => Math.abs(x.top - r[i].bottom) < 2); })()`);

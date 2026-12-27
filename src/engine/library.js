@@ -1,35 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The library (IndexedDB, one store of items: model.js's newItem; their order beside it), and the set open: opened, saved,
+// The library (items: model.js's newItem; files in a folder on the disk: electron/library.js), and the set open: opened, saved,
 // renamed. The ready-made sets are put in it once, and are sets like any other from there (Ugo, 2026-12-27). What's done
 // to the library or the FM-1's slots goes through act(), so Undo takes it back.
 import * as M from "../studio/model.js";
 import { bump, edited, onOpen, say, st } from "./state.js";
 
-const DB = "bln-studio", STORE = "items";
+// (before the folder, the library was the page's own IndexedDB: brought over once, and left there as it was)
+const OLD_DB = "bln-studio", OLD_ORDER = "bln-library", MOVED = "bln-library-moved";
 const wait = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-let opened = null;
-function db() {
-  if (!opened) {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "id" });
-    opened = wait(r);
-  }
-  return opened;
+async function before() {
+  if (localStorage.getItem(MOVED)) return { sets: [], had: [] };
+  const r = indexedDB.open(OLD_DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("items", { keyPath: "id" });
+  const db = await wait(r), sets = await wait(db.transaction("items").objectStore("items").getAll());
+  db.close();
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(OLD_ORDER)) || {}; } catch { /* no order */ }
+  const { order = [], had = [] } = kept, at = (x) => order.indexOf(x.id);
+  return { sets: sets.sort((a, b) => at(a) - at(b) || b.made - a.made), had };
 }
-const items = async (mode) => (await db()).transaction(STORE, mode).objectStore(STORE);
-const ORDER = "bln-library";                       // { order: [id], had: [the ready-made sets put in so far] }
-const kept = () => { try { return { order: [], had: [], ...JSON.parse(localStorage.getItem(ORDER)) }; } catch { return { order: [], had: [] }; } };
-const keepOrder = (more = {}) => localStorage.setItem(ORDER, JSON.stringify({ ...kept(), order: st.lib.map((x) => x.id), ...more }));
 
 const fromReady = (r) => ({ ...r, kind: "set", made: Date.now() });
 export async function libLoad() {
-  const { order, had } = kept(), at = (x) => order.indexOf(x.id);    // (-1, on top: one it doesn't know)
   st.ready = await readyLoad();
-  const all = (await wait((await items("readonly")).getAll())).sort((a, b) => at(a) - at(b) || b.made - a.made);
-  const add = st.ready.filter((r) => !had.includes(r.id) && !all.some((x) => x.id === r.id)).map(fromReady);
-  st.lib = all;
-  await keep([...all, ...add]);
-  keepOrder({ had: [...new Set([...had, ...st.ready.map((r) => r.id)])] });
+  const disk = await window.disk.load(), old = await before(), has = (list, x) => list.some((y) => y.id === x.id);
+  st.libDir = disk.dir;
+  st.lib = written = disk.sets;
+  const found = [];                                // (.bln1 files put in the folder by hand; what isn't a set is left alone)
+  for (const { file, bytes } of disk.found) try { found.push({ ...M.newItem(bytes, `found in the folder: ${file}`), file }); } catch { /* not one */ }
+  const all = [...found, ...old.sets.filter((x) => !has(disk.sets, x)), ...disk.sets], had = [...new Set([...disk.had, ...old.had])];
+  const prints = new Set(found.map((x) => M.fingerprint(x.bytes)));
+  const add = st.ready.filter((r) => !had.includes(r.id) && !has(all, r) && !prints.has(M.fingerprint(r.bytes))).map(fromReady);
+  await keep([...all, ...add], { had: [...new Set([...had, ...st.ready.map((r) => r.id)])] });
+  localStorage.setItem(MOVED, "1");
   bump();
 }
 async function readyLoad() {
@@ -41,17 +44,13 @@ async function readyLoad() {
 }
 
 // ---------------------------------------------------------------- the library changed
-// st.lib is a new array of the same items (an item changed is a new object): what differs is written
-let writing = Promise.resolve();
-function keep(lib) {
-  const was = st.lib;
+// st.lib is a new array of the same items (an item changed is a new object): what differs is written to the disk
+let writing = Promise.resolve(), written = [];     // (written: the items as the disk has them. A write that failed is made up for by the next)
+function keep(lib, more = {}) {
   st.lib = lib;
-  keepOrder();
   const p = writing.then(async () => {
-    const s = await items("readwrite");
-    for (const x of lib) if (!was.includes(x)) s.put(x);
-    for (const x of was) if (!lib.some((y) => y.id === x.id)) s.delete(x.id);
-    await new Promise((res, rej) => { s.transaction.oncomplete = res; s.transaction.onabort = () => rej(s.transaction.error); });
+    await window.disk.write({ put: lib.filter((x) => !written.includes(x)), del: written.filter((x) => !lib.some((y) => y.id === x.id)).map((x) => x.id), order: lib.map((x) => x.id), ...more });
+    written = lib;
   });
   writing = p.catch(() => {});
   return p;

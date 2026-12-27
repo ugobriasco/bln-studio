@@ -5,9 +5,8 @@ packaged app holds only `dist/`, `electron/` and `LICENSE`.
 
 ## Files
 
-- `electron/main.js`: the window. Serves `dist/` from `app://studio/` (so IndexedDB has one origin, and the worklet and
-  wasm load as on a site), with a CSP. No Node in the page; `preload.cjs` gives it the
-  update's state and the restart, nothing else. Only the `midi` and `midiSysex` permissions
+- `electron/main.js`: the window. Serves `dist/` from `app://studio/` (so the worklet and wasm load as on a site), with a CSP. No Node in the page; `preload.cjs` gives it the
+  library's folder and the update's state and restart, nothing else. Only the `midi` and `midiSysex` permissions
   are granted; links open in the browser only for the hosts in `OUT`. Single instance (one library, one FM-1).
   - Don't `await app.whenReady()` at the top level: in an ES module main it deadlocks.
   - `backgroundThrottling: false`: the FM-1 is polled every 40 ms, also from behind another app.
@@ -43,10 +42,17 @@ bln-1's `docs/agents/studio.md`. Here:
 
 ## Library
 
-IndexedDB `bln-studio` in the app's user data folder. `npm run dev` runs on another origin, so its library is separate.
+Ugo, 2026-12-27: "studio should save sets, songs etc.. in disk memory of the computer". A folder of `.bln1` files,
+`Music/BLN Studio` (`BLN Studio dev` for `npm run dev`; `BLN_LIBRARY` for another, as the tests do). Not `Documents`: macOS guards
+it, and would ask again after each update of an app without a developer certificate.
 
-- `localStorage` `bln-library`: the sets' order, and which ready-made sets were put in (`had`). Each goes in once, as a set like any
-  other (Ugo, 2026-12-27: "ready made sets can also be crud"); one deleted stays away until "Restore ready-made sets".
+- `electron/library.js` (Node only) reads and writes it, `preload.cjs`'s `window.disk` passes it on. Writes are synchronous on purpose:
+  quitting can't cut one short. `library.json` holds the order, ids, origins, versions and which ready-made sets were put in (`had`).
+- What's done in the folder by hand counts at the next start, not while the app runs.
+- Before, the library was in the page's IndexedDB. `before()` in `src/engine/library.js` brings it over once (`localStorage`
+  `bln-library-moved`) and leaves the old one as it was.
+- Each ready-made set goes in once, as a set like any other (Ugo, 2026-12-27: "ready made sets can also be crud"); one deleted stays
+  away until "Restore ready-made sets".
 - Items are never changed in place: `keep()` writes those that are new objects. `act()` is the way to change the library or the
   slots, so Undo works; saving the open set isn't undone (`save` puts it in every step of `st.past`).
 
@@ -76,7 +82,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 
 `npm test` = lint, build, then `test/`:
 
-- `model.test.js`, `panel.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
+- `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
 - `*.app.js`: the real app driven by Playwright. `ui` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 

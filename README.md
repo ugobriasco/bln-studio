@@ -65,6 +65,13 @@ The app has its own library, and can't see the one in your browser. To bring you
 1. On the [Learn](https://ugobriasco.github.io/bln-1/learn/) page (the Web Studio before), open each set and press Download.
 2. In the app, press **Import** and pick all the files at once, or drop them on the library.
 
+## Where your sets are
+
+In the folder `BLN Studio` inside your computer's Music folder: one `.bln1` file for each set, with its songs in it. In the
+app: Settings > **Library folder**. Copy the folder to back everything up. A `.bln1` file you put in it is in the library the
+next time you open the app. The last 20 versions of each set are in `Earlier versions`, and the sets you deleted in `Deleted`
+(the last 50).
+
 Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
 
 ## Licence

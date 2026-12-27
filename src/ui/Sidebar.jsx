@@ -65,7 +65,8 @@ export function Sidebar() {
         <Btn id="live" aria-pressed={st.live} disabled={!takesLive()} onClick={toggleLive} title={old ? "Live needs BLN-1 0.1.0.5 or newer on the FM-1"
           : "Live: the song playing on the FM-1 takes this one, then every change you make (sounds, levels, steps, keys). Mute and solo stay in BLN Studio."}>Live</Btn>
         <Btn title="Tune, MIDI, Pages, Values, Lights: GLO's second page, on the panel" onClick={() => showPage("Setup")}>Setup page</Btn>
-        <Btn title="The sound keys U1-U3 and the Wail, all their knobs at once" onClick={openKeys}>Sound keys</Btn></Row>}
+        <Btn title="The sound keys U1-U3 and the Wail, all their knobs at once" onClick={openKeys}>Sound keys</Btn>
+        <Btn id="lib-folder" title={`Your sets are files here: ${st.libDir}`} onClick={() => window.disk.show()}>Library folder</Btn></Row>}
       <Head k="site" title="BLN-1 site" />
       {side.site && <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-rule px-2.5 pb-3 pt-2">
         {["Emulator", "Install", "Sets", "Sounds", "Manual", "Guide"].map((x) => <a key={x} href={`${SITE}${{ Emulator: "emu" }[x] || x.toLowerCase()}/`} target="_blank" rel="noreferrer" className="underline decoration-accent decoration-2 underline-offset-3 hover:text-accent">{x}</a>)}</div>}

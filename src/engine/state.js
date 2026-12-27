@@ -19,7 +19,7 @@ export const st = {
   update: { step: "", version: "", error: "" },       // (the app's own: electron/update.js)
   msg: { text: "", err: false }, ask: null, readyFailed: false,
   // what's open: the library's item, the set, its piece; rev counts the edits
-  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], ready: [],
+  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], libDir: "", ready: [],
   // the row chosen in the sidebar ({ at: "lib", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
   sel: null, past: [],
   // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)

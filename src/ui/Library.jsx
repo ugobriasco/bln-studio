@@ -59,7 +59,7 @@ function Row({ it, last }) {
     </div>
   );
 }
-const HINTS = ["Drag a set onto an FM-1 slot to send it, or up and down to reorder.", "Double-click a set to rename it.", "The small number is its slot on the FM-1, orange while it waits for Sync."];
+const HINTS = ["Drag a set onto an FM-1 slot to send it, or up and down to reorder.", "Double-click a set to rename it.", "The small number is its slot on the FM-1, orange while it waits for Sync.", "Your sets are .bln1 files on this computer: Settings, Library folder."];
 export function Library() {
   const drag = useDrag(), [find, setFind] = useState(""), [files, setFiles] = useState(false), n = st.lib.length;
   const q = find.trim().toLowerCase(), rows = q ? st.lib.filter((it) => `${it.name} ${aboutOf(it).songs}`.toLowerCase().includes(q)) : st.lib;

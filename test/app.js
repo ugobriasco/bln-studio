@@ -26,7 +26,7 @@ const FAKE = () => {
 
 export async function run(name, { fm1 }, body) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bln-studio-")), errors = [];
-  const env = { ...process.env, BLN_DEV_URL: "" };
+  const env = { ...process.env, BLN_DEV_URL: "", BLN_LIBRARY: path.join(tmp, "library") };
   delete env.NODE_OPTIONS;
   const app = await _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), `--user-data-dir=${tmp}/data`, ROOT], env });
   const page = await app.firstWindow();
