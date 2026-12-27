@@ -51,7 +51,7 @@ check(now, "and running again by itself");
 await sleep(3000); out("pkill", "-f", `^${EXE}`); await sleep(3000);
 
 app = await _electron.launch({ executablePath: EXE }); page = await app.firstWindow();
-await page.waitForFunction("window.studio && studio.st.set", null, { timeout: 30000 });
+await page.waitForSelector("#timeline [role=tab]", { timeout: 30000 });       // (its songs)
 check(await app.evaluate(({ app }) => app.getVersion()) === want.version, "opened: the new version, with a set");
 await app.close(); server.close();
 process.exit();
