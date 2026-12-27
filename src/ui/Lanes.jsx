@@ -2,20 +2,23 @@
 // The lanes: the open song's tracks, a quiet row each (Ugo, 2026-12-23), 16 steps to a bar. M, S, the level and the window's
 // button show on the row chosen or pointed at.
 import { useRef, useState } from "react";
+import { FITS } from "../studio/clips.js";
+import { canTake, clipById, takeClip, takeTip } from "../engine/clips.js";
+import { grab, useDrag } from "../engine/drag.js";
 import { chordChoices, chordPage, chordShown, soundingChord } from "../engine/chords.js";
 import { openInst, pickTrack } from "../engine/lanes.js";
-import { bassCells, clickBass, clickStrike, homeBars, isWritten, noiseCells, notesOf, putNotes, strikeCells, writeHome } from "../engine/notes.js";
+import { bassCells, clickBass, clickStrike, homeBars, from, isWritten, noiseCells, putNotes, strikeCells, writeHome } from "../engine/notes.js";
 import { dropRecording } from "../engine/synth.js";
 import { sendLive, showPage, toggleMute, toggleSolo } from "../engine/panel.js";
 import { bump, edited, piece, st, useStudio } from "../engine/state.js";
-import { ivName, TRACKS, trackOff } from "../engine/tracks.js";
+import { ivName, partOf, TRACKS, trackOff } from "../engine/tracks.js";
 import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
 import { cn } from "./bits.jsx";
 import { Playhead } from "./Playhead.jsx";
 import { StepGrid } from "./StepGrid.jsx";
 
-const COLUMNS = "grid-cols-[124px_minmax(0,1fr)_184px]";
+const COLUMNS = "grid-cols-[124px_minmax(0,1fr)_236px]";
 const quiet = "h-[22px] bg-transparent px-1.5 text-[11px] text-muted aria-pressed:text-accent";
 const S16 = Array.from({ length: 16 }, (_, s) => s);
 
@@ -47,13 +50,13 @@ function DrumSteps({ p, t }) {
 }
 
 // written notes as bars, a note and its holds. An empty step clicked: a note (the last one played); a bar clicked: gone;
-// dragged: moved; its right edge: longer or shorter. None left: BLN-1 plays the part again
+// dragged: moved; its right edge: longer or shorter. None left: BLN-1 plays the part again. Of 2 or 4 bars, the one shown
 function NoteBars({ p, tr }) {
-  const box = useRef(null), drag = useRef(null), [, redraw] = useState(0);
-  const stepOf = (e) => { const r = box.current.getBoundingClientRect(); return Math.max(0, Math.min(15, Math.floor((e.clientX - r.left) / r.width * 16))); };
+  const box = useRef(null), drag = useRef(null), [, redraw] = useState(0), at0 = from(p, tr), end = 16 * M.noteBars(p, tr);
+  const stepOf = (e) => { const r = box.current.getBoundingClientRect(); return at0 + Math.max(0, Math.min(15, Math.floor((e.clientX - r.left) / r.width * 16))); };
   const down = (e) => {
     if (e.button) return;
-    const s = stepOf(e), all = notesOf(p, tr), n = all.find((x) => s >= x.s && s < x.s + x.len);
+    const s = stepOf(e), all = M.noteList(p, tr), n = all.find((x) => s >= x.s && s < x.s + x.len);
     if (!n) { putNotes(p, tr, [...all, { s, len: 1, b: M.NOTE_ROOT + st.lastSemi }]); edited(); return; }
     drag.current = { n, cur: n, rest: all.filter((x) => x !== n), at: s, edge: e.target.dataset.edge !== undefined, moved: false };
     box.current.setPointerCapture(e.pointerId);
@@ -62,19 +65,20 @@ function NoteBars({ p, tr }) {
     const d = drag.current;
     if (!d) return;
     const by = stepOf(e) - d.at, n = d.n;
-    const c = d.edge ? { ...n, len: Math.max(1, Math.min(16 - n.s, n.len + by)) } : { ...n, s: Math.max(0, Math.min(16 - n.len, n.s + by)) };
+    const c = d.edge ? { ...n, len: Math.max(1, Math.min(end - n.s, n.len + by)) } : { ...n, s: Math.max(0, Math.min(end - n.len, n.s + by)) };
     if (c.s === d.cur.s && c.len === d.cur.len) return;
     d.moved = true; d.cur = c;
     putNotes(p, tr, [...d.rest.filter((x) => x.s + x.len <= c.s || x.s >= c.s + c.len), c]);
     redraw((x) => x + 1);
   };
   const up = () => { const d = drag.current; if (!d) return; drag.current = null; if (!d.moved) putNotes(p, tr, d.rest); edited(); };
+  const shown = M.noteList(p, tr).map((n) => ({ ...n, a: Math.max(0, n.s - at0), z: Math.min(16, n.s + n.len - at0) })).filter((n) => n.z > n.a);
   return (
     <div ref={box} aria-label={`${tr}: your notes. Click a step: a note; click a note: gone; drag it to move it, its right edge to hold it longer`} data-notes={tr}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={(e) => e.stopPropagation()} className="grid h-full min-w-0 flex-1 touch-none grid-cols-16 items-center">
       {S16.map((s) => <span key={s} className={cn("row-start-1 justify-self-center rounded-full", s % 4 ? "size-[3px] bg-[#45443f]" : "size-[5px] bg-[#75726b]")} style={{ gridColumn: s + 1 }} />)}
-      {notesOf(p, tr).map((n) => { const name = ivName((n.b & 0x7f) - M.NOTE_ROOT); return (
-        <span key={n.s} title={`${name}, step ${n.s + 1}, ${n.len} step${n.len > 1 ? "s" : ""}`} style={{ gridColumn: `${n.s + 1} / span ${n.len}` }}
+      {shown.map((n) => { const name = ivName((n.b & 0x7f) - M.NOTE_ROOT); return (
+        <span key={n.s} title={`${name}, step ${n.s % 16 + 1}, ${n.len} step${n.len > 1 ? "s" : ""}`} style={{ gridColumn: `${n.a + 1} / span ${n.z - n.a}` }}
           className={cn("relative z-[1] row-start-1 mx-0.5 flex h-[22px] cursor-grab items-center overflow-hidden rounded-[3px] bg-accent pl-1.5 font-display text-[11px] font-medium text-[#111]", n.b & M.NOTE_ACC && "shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
           {name}<span data-edge="" className="absolute inset-y-0 right-0 w-[7px] cursor-ew-resize bg-white/15" /></span>); })}
     </div>
@@ -105,7 +109,7 @@ function Lane({ p, t, k }) {
 
 function Tools({ p, t, k, shy }) {
   const ms = "h-[26px] w-6 text-[11px] font-semibold text-muted hover:text-ink aria-pressed:opacity-100", hide = shy && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100";
-  const synthLevel = (v) => { st.pn.v.level = v; if (N.buttonOf(st.pn.page) !== "SEL" || st.pn.page === "Arrangement") showPage("Play"); sendLive("level"); bump(); };
+  const part = partOf(t), synthLevel = (v) => { st.pn.v.level = v; if (N.buttonOf(st.pn.page) !== "SEL" || st.pn.page === "Arrangement") showPage("Play"); sendLive("level"); bump(); };
   const level = t.level !== undefined ? { lo: M.info(t.level).lo, hi: M.info(t.level).hi, v: p.par[t.level], text: M.show(t.level, p.par[t.level]), set: (v) => { M.setPar(p, t.level, v); edited(); } }
     : t.synth ? { lo: 0, hi: 100, v: st.pn.v.level, text: st.pn.v.level, set: synthLevel } : null;
   return (
@@ -115,6 +119,8 @@ function Tools({ p, t, k, shy }) {
       {level ? <><input type="range" aria-label={`${t.name} level`} title="Level" min={level.lo} max={level.hi} value={level.v} onChange={(e) => level.set(+e.target.value)} className={cn("min-w-0 flex-1 accent-muted", hide)} />
         <output className={cn("w-6 text-right text-[11px] text-muted", hide)}>{level.text}</output></> : <span className="flex-1" />}
       {t.synth && M.recording(p) && <button type="button" title="Delete the recording" aria-label="Delete the synth's recording" onClick={() => dropRecording(p)} className={cn(ms, hide)}>✕</button>}
+      {part && (t.lane || 0) === 0 && <button type="button" data-take={part} disabled={!canTake(part)} title={takeTip(part, t.name)} aria-label={takeTip(part, t.name)} onClick={() => takeClip(part)}
+        className="mx-1 h-[22px] shrink-0 whitespace-nowrap border border-rule px-1.5 text-[10px] font-semibold uppercase tracking-[.03em] text-muted enabled:text-[#c9c6bf] enabled:hover:border-[#ff7a47] enabled:hover:text-[#ff7a47] disabled:opacity-40">+ Clip</button>}
       {!t.synth && <button type="button" data-open="" title={`Open ${t.name}'s window: its notes, keys and REC`} aria-label={`Open ${t.name}'s window`} onClick={() => openInst(k)} className={cn(ms, hide)}>⤢</button>}
     </div>
   );
@@ -126,16 +132,28 @@ function soundName(p, t) {
   return v !== null ? M.show(v, p.par[v]) : "";
 }
 function Track({ p, t, k }) {
-  const sel = st.track === k, name = (e) => (e.detail > 1 ? openInst(k) : pickTrack(k));
+  const part = partOf(t), sel = st.track === k, name = (e) => (e.detail > 1 ? openInst(k) : pickTrack(k));
   return (
     <div data-track={t.name} onDoubleClick={(e) => { if (!e.target.closest("button, input, select")) openInst(k); }}
       className={cn("group relative grid max-h-12 min-h-[30px] flex-1 items-center rounded-md", COLUMNS, sel && "bg-[#1f1f1e]")}>
       <div className="flex h-full min-w-0 items-center overflow-hidden pl-3">
-        <button type="button" title={`${t.name}, ${soundName(p, t)}: its knobs, below; twice: its window`} onClick={name} className={cn("h-full text-left font-display text-[15px] font-medium", trackOff(k) && "opacity-35")}>{t.name}</button>
-        <span className={cn("ml-1 truncate", !sel && "opacity-0 group-hover:opacity-100")}>{t.sound === 0 && t.lane === undefined ? <ChordPager p={p} /> : t.sound === 2 ? <BarPager of="bass" bars={homeBars(p, "bass")} /> : t.sound === 5 ? <BarPager of="noise" bars={2} /> : t.synth && M.recording(p) ? <BarPager of="synth" bars={M.recording(p).bars} /> : null}</span>
+        <button type="button" title={`${t.name}, ${soundName(p, t)}: its knobs, below; twice: its window${part && `. Drag it into Clips to keep ${part === "drums" ? "the five drums" : "it"}`}`} onClick={name}
+          onPointerDown={part ? (e) => grab({ at: "lane", id: part, name: part === "drums" ? "Drums" : t.name }, e) : undefined} className={cn("h-full touch-none text-left font-display text-[15px] font-medium", trackOff(k) && "opacity-35")}>{t.name}</button>
+        <span className={cn("ml-1 truncate", !sel && "opacity-0 group-hover:opacity-100")}>{t.sound === 0 && t.lane === undefined ? <ChordPager p={p} /> : t.sound === 2 ? <BarPager of="bass" bars={isWritten(p, "Bass") ? M.noteBars(p, "Bass") : homeBars(p, "bass")} /> : t.sound === 1 ? <BarPager of="pings" bars={M.noteBars(p, "Pings")} /> : t.sound === 5 ? <BarPager of="noise" bars={2} /> : t.synth && M.recording(p) ? <BarPager of="synth" bars={M.recording(p).bars} /> : null}</span>
       </div>
       <div className={cn("flex h-full min-w-0 items-center", trackOff(k) && "opacity-35")}><Lane p={p} t={t} k={k} /></div>
       <Tools p={p} t={t} k={k} shy={!sel} />
+    </div>
+  );
+}
+// the lanes of a part: where a clip is dropped (the five drums take it together)
+const GROUPS = TRACKS.reduce((out, t, k) => { const part = partOf(t), last = out[out.length - 1]; if (last && part && last.part === part) last.ks.push(k); else out.push({ part, ks: [k] }); return out; }, []);
+function Part({ p, part, ks }) {
+  const drag = useDrag(), clip = drag && drag.o.at === "clip" && clipById(drag.o.id), fits = clip && FITS[clip.kind].includes(part), over = fits && drag.over && drag.over.k === "lane" && drag.over.part === part;
+  return (
+    <div data-drop={part ? `lane:${part}` : undefined} style={{ flex: ks.length, minHeight: 30 * ks.length, maxHeight: 48 * ks.length }}
+      className={cn("flex flex-col rounded-md", clip && !fits && "opacity-35", fits && "bg-[#1f1814] outline-1 -outline-offset-2 outline-dashed outline-[#ff7a47]", over && "bg-[#33211a] outline-2 outline-solid outline-accent")}>
+      {ks.map((k) => <Track key={k} p={p} t={TRACKS[k]} k={k} />)}
     </div>
   );
 }
@@ -153,8 +171,8 @@ export function Lanes() {
           <div className="grid grid-cols-16">{S16.map((i) => <span key={i} className="pl-1">{i % 4 ? "" : i / 4 + 1}</span>)}</div>
           <div className="pl-1.5">{bars > 1 && S16.slice(0, bars).map((b) => <button key={b} type="button" aria-pressed={st.bar === b} title={`The drums' bar ${b + 1}`} onClick={() => { st.bar = b; bump(); }} className={quiet}>{b ? b + 1 : "Bar 1"}</button>)}</div>
         </div>
-        {TRACKS.map((t, k) => <Track key={t.name} p={p} t={t} k={k} />)}
-        <Playhead columns="grid-cols-[124px_repeat(16,minmax(0,1fr))_184px]" line />
+        {GROUPS.map((g) => <Part key={g.ks[0]} p={p} {...g} />)}
+        <Playhead columns="grid-cols-[124px_repeat(16,minmax(0,1fr))_236px]" line />
       </div>
     </main>
   );

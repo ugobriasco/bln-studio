@@ -7,7 +7,7 @@ import { addChord, addToWalk, changeBars, chordCells, CQ, CR, CX, holdNote, loop
 import { takesLive } from "../engine/device.js";
 import { copySound, copySources, instKnobs, instPage, play, recToggle, trackTitle } from "../engine/instrument.js";
 import { parKnob } from "../engine/knob.js";
-import { bassCells, clearNotes, homeBars, isWritten, pressRoll, stretch, writtenCells } from "../engine/notes.js";
+import { barsOf, bassCells, clearNotes, homeBars, isWritten, pressRoll, stretch, writtenCells } from "../engine/notes.js";
 import { bump, edited, piece, st, useStudio } from "../engine/state.js";
 import { instrumentOf, ivName, NOTE, PI, soundPages, TRACKS } from "../engine/tracks.js";
 import * as M from "../studio/model.js";
@@ -74,7 +74,7 @@ function Roll({ p, tr }) {
   const tone = { on: home ? "bg-home" : "bg-note", accent: "bg-note shadow-[inset_0_0_0_2px_#c9b8a8]", tie: home ? "bg-hometie" : "bg-tie" };
   return (
     <div>
-      <Row className="mb-2"><Cap><b className="font-semibold text-ink">Bar</b> · {home ? "BLN-1's groove, from the chord's root" : "from the chord's root"}</Cap>{home && <BarPager of="bass" bars={homeBars(p, "bass")} />}<span className="flex-1" />
+      <Row className="mb-2"><Cap><b className="font-semibold text-ink">Bar</b> · {home ? "BLN-1's groove, from the chord's root" : "from the chord's root"}</Cap><BarPager of={tr.toLowerCase()} bars={home ? homeBars(p, "bass") : barsOf(p, tr)} /><span className="flex-1" />
         <Btn disabled={!mine} title="Clear your notes: BLN-1 plays this part again" onClick={() => clearNotes(tr)}>BLN-1 plays it</Btn></Row>
       <div id="nt-roll" aria-label="A bar, 16 steps: click a note, drag right to hold it, shift-click an accent" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="relative grid touch-none grid-cols-[34px_repeat(16,minmax(0,1fr))] gap-px">
         {Array.from({ length: 25 }, (_, r) => 12 - r).flatMap((semi) => [

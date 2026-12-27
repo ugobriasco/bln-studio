@@ -118,16 +118,13 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await js(`(async () => { const d = new DataTransfer(); d.items.add(new File([studio.st.lib[3].bytes], "dropped.bln1")); document.querySelector("[data-drop=lib]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d })); })()`); await is("studio.st.lib.length === 7 && /dropped/.test(studio.st.lib[0].origin)", "a file dropped on the library");
   await js("studio.st.dirty = true"); await icon("Berlin 1", "Open it in the grid"); await page.click("#ask >> text=Cancel"); check(await js("studio.st.dirty && studio.st.set.name !== 'Berlin 1'"), "changes not saved: opening another asks first"); await js("studio.st.dirty = false");
 
-  // the sidebar: its sections one under the other, folded, resized, kept
-  const tall = (k) => page.locator(`[data-size=${k}]`).evaluate((e) => Math.round(e.getBoundingClientRect().height)), gaps = () => js(`(() => { const r = [...document.querySelector("aside").children].filter((e) => e.offsetHeight > 8 && e.dataset.size !== "rest").map((e) => e.getBoundingClientRect()); return r.slice(1).every((x, i) => Math.abs(x.top - r[i].bottom) < 2); })()`);
-  const pull = async (name, dy) => { const b = await page.locator(`[aria-label="${name}"]`).boundingBox(); await page.mouse.move(b.x + 100, b.y + 3); await page.mouse.down(); await page.mouse.move(b.x + 100, b.y + 3 + dy, { steps: 4 }); await page.mouse.up(); await sleep(60); };
-  const head = (t) => page.click(`aside button[aria-expanded] >> text="${t}"`);
-  if (!await page.locator("[data-size=set]").count()) await head("Set");
-  check(await gaps(), "one stack, nothing between"); const l0 = await tall("lib"); await pull("Resize the library", -60); check(Math.abs(await tall("lib") - (l0 - 60)) < 3 && await gaps(), "the library made lower: the rest moves up");
-  await page.dblclick(`[aria-label="Resize the library"]`); check(Math.abs(await tall("lib") - l0) < 3, "double-clicked: its own height"); await pull("Resize the set's songs", -40);
-  await head("Library"); check(await page.locator("[data-size=lib]").count() === 0 && await gaps(), "the library folded"); const set0 = await tall("set"); await page.click("[title='Fold the sidebar']"); await shot("sidebar-folded");
+  // the sidebar: its sections one under the other, each as tall as what's in it, folded, kept
+  const gaps = () => js(`(() => { const r = [...document.querySelector("aside").children].filter((e) => e.offsetHeight > 8).map((e) => e.getBoundingClientRect()); return r.slice(1).every((x, i) => Math.abs(x.top - r[i].bottom) < 2); })()`);
+  const whole = () => js(`[...document.querySelectorAll("aside section, #timeline, #slots")].every((e) => e.scrollHeight <= e.clientHeight + 2)`), lib = page.locator("section[aria-label=Library]"), head = (t) => page.click(`aside button[aria-expanded] >> text="${t}"`);
+  check(await gaps() && await whole() && await lib.count() === 1 && await page.locator("#timeline").count() === 1, "one block, nothing between, every section whole");
+  await head("Library"); check(await lib.count() === 0 && await gaps(), "the library folded"); await page.click("[title='Fold the sidebar']"); await shot("sidebar-folded");
   await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000); check(await page.locator("[aria-label='Sidebar, folded']").count() === 1, "still folded"); await page.click("[aria-label='Open the sidebar']");
-  check(await tall("set") === set0 && await page.locator("[data-size=lib]").count() === 0, "and as it was laid out"); await head("Library");
+  check(await lib.count() === 0 && await page.locator("#timeline").count() === 1, "and as it was laid out"); await head("Library");
   await page.hover("[aria-label='About the library']"); check(await page.locator("[role=tooltip]").count() === 1, "a hint under the i"); await page.mouse.move(700, 300);
 
   // unsaved: closing asks; nothing else is let in or out

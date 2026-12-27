@@ -58,6 +58,7 @@ function openLibrary() {
   const lib = library(libraryDir()), answer = (what, f) => ipcMain.handle(what, (_, x) => { try { return { ok: f(x) }; } catch (e) { return { error: e.message }; } });
   answer("library-load", () => ({ ...lib.load(), dir: lib.dir }));
   answer("library-write", (change) => lib.write(change));
+  answer("library-clips", (list) => lib.clips(list));
   ipcMain.on("library-show", () => shell.openPath(lib.dir));
 }
 

@@ -2,8 +2,10 @@
 // The library (items: model.js's newItem; files in a folder on the disk: electron/library.js), and the set open: opened, saved,
 // renamed. The ready-made sets are put in it once, and are sets like any other from there (Ugo, 2026-12-27). What's done
 // to the library or the FM-1's slots goes through act(), so Undo takes it back.
+import { readClip } from "../studio/clips.js";
 import * as M from "../studio/model.js";
-import { bump, edited, onOpen, say, st } from "./state.js";
+import { bump, edited, onOpen, partPut, say, st } from "./state.js";
+import { closeWindow } from "./windows.js";
 
 // (before the folder, the library was the page's own IndexedDB: brought over once, and left there as it was)
 const OLD_DB = "bln-studio", OLD_ORDER = "bln-library", MOVED = "bln-library-moved";
@@ -26,6 +28,7 @@ export async function libLoad() {
   const disk = await window.disk.load(), old = await before(), has = (list, x) => list.some((y) => y.id === x.id);
   st.libDir = disk.dir;
   st.lib = written = disk.sets;
+  st.clips = disk.clips.map(readClip).filter(Boolean);
   const found = [];                                // (.bln1 files put in the folder by hand; what isn't a set is left alone)
   for (const { file, bytes } of disk.found) try { found.push({ ...M.newItem(bytes, `found in the folder: ${file}`), file }); } catch { /* not one */ }
   const all = [...found, ...old.sets.filter((x) => !has(disk.sets, x)), ...disk.sets], had = [...new Set([...disk.had, ...old.had])];
@@ -63,23 +66,38 @@ function follow(was) {
   if (old && old.name !== now.name) { st.set.name = now.name; st.rev++; }
   st.item = now;
 }
-// f changes a copy of { lib, want, sel }; msg says what was done
-export function act(f, msg) {
-  const { lib, want, sel } = st, d = { lib: [...lib], want: want && [...want], sel };
+export function keepClips(list) {
+  st.clips = list;
+  writing = writing.then(() => window.disk.clips(list)).catch((e) => say("Your clips could not be written: " + e.message, true));
+}
+// f changes a copy of { lib, clips, want, sel }; msg says what was done; song: a part of the open set's that was changed with it
+// ({ p, par: { value: as it was }, studio: { key: as it was } })
+export function act(f, msg, song = null) {
+  const { lib, clips, want, sel } = st, d = { lib: [...lib], clips: [...clips], want: want && [...want], sel };
   f(d);
-  st.past = [...st.past, { lib, want, sel, msg }].slice(-50);
+  st.past = [...st.past, { lib, clips, want, sel, msg, song }].slice(-50);
   put(d); say(msg);
 }
-function put({ lib, want, sel }) {
+function put({ lib, clips, want, sel }) {
   const was = st.lib;
   Object.assign(st, { want, sel });
+  if (clips.length !== st.clips.length || clips.some((x, i) => x !== st.clips[i])) keepClips(clips);
+  if (st.open.clip && !clips.some((c) => c.id === st.clip)) closeWindow("clip");
   if (lib.length !== was.length || lib.some((x, i) => x !== was[i])) { keep(lib).catch(notKept); follow(was); }
 }
 export function undo() {
   const p = st.past[st.past.length - 1];
   if (!p) return;
   st.past = st.past.slice(0, -1);
-  put(p); say(`Undone: ${p.msg}`);
+  put(p);
+  if (p.song) {
+    const { p: x, par, studio } = p.song;
+    for (const [i, v] of Object.entries(par)) x.par[i] = v;
+    x.studio = { ...x.studio, ...studio };
+    for (const k of Object.keys(studio)) if (studio[k] === undefined) delete x.studio[k];
+    partPut(x);
+  }
+  say(`Undone: ${p.msg}`);
 }
 
 export const inLib = (id) => st.lib.find((x) => x.id === id);
@@ -114,6 +132,7 @@ export function tried(f) { try { return f(); } catch (e) { say(e.message, true);
 export function openItem(item) {
   try {
     st.set = M.openSet(item.bytes);
+    st.past = st.past.filter((x) => !x.song);      // (the songs they changed are gone)
     st.item = item; st.piece = 0; st.dirty = false; st.bar = 0; st.rev++;
     onOpen();
     say(`Opened “${item.name}”.`);

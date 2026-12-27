@@ -4,12 +4,12 @@
 import { useRef, useState } from "react";
 import { grab, useDrag } from "../engine/drag.js";
 import { copySet, exportSet, importFiles, newSet, openItem, readyBack, readyGone, removeSet, renameSet } from "../engine/library.js";
-import { side, sizeOf } from "../engine/side.js";
+import { side } from "../engine/side.js";
 import { isSel, same, slots } from "../engine/slots.js";
 import { ask, bump, st } from "../engine/state.js";
 import * as M from "../studio/model.js";
 import { Btn, cn } from "./bits.jsx";
-import { Bar, Head, Info, NameInput } from "./Section.jsx";
+import { Head, Info, NameInput, RowIcons } from "./Section.jsx";
 
 const about = new WeakMap();                       // (a set's line: its bytes read once)
 export function aboutOf({ bytes }) {
@@ -39,7 +39,6 @@ function Row({ it, last }) {
   const o = { at: "lib", id: it.id }, on = isSel("lib", it.id), { bpm, songs } = aboutOf(it), z = drag && drag.over;
   const at = (slots() || []).filter((x) => x.home === it), nums = at.map((x) => x.i + 1).join(" "), waits = at.some((x) => x.changed), rename = () => setNaming(true);
   // (a double-click's second click may land on an icon that has just appeared: it renames, as on the rest of the row)
-  const act = (go) => (e) => { if (e.detail > 1) return; used.current = true; go(it, rename); };
   const twice = (e) => { if (!naming && !(used.current && e.target.closest("[data-act]"))) rename(); };
   const above = z && z.k === "lib" && z.before === it.id, below = last && z && z.k === "lib" && z.before === null;
   return (
@@ -51,9 +50,7 @@ function Row({ it, last }) {
         <button type="button" aria-pressed={on} onClick={() => { used.current = false; st.sel = o; bump(); }}
           onKeyDown={(e) => { if (e.key === "F2") rename(); else if (e.key === "Delete" || e.key === "Backspace") removeSet(it); }}
           className={cn("min-w-0 flex-1 cursor-grab truncate text-left text-[13px] font-semibold", st.item && st.item.id === it.id && "text-[#ff7a47]")}>{it.name}</button>
-        {on && !drag ? <span className="flex shrink-0">{ICONS.map(([d, tip, go]) => (
-          <button key={d} type="button" data-act="" title={tip(it)} aria-label={tip(it)} onClick={act(go)} className="flex h-[26px] w-4 items-center justify-center text-[#c9c6bf] hover:text-[#ff7a47]">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d={d} /></svg></button>))}</span>
+        {on && !drag ? <RowIcons onUse={() => { used.current = true; }} list={ICONS.map(([d, tip, go]) => ({ d, tip: tip(it), go: () => go(it, rename) }))} />
           : nums && <span title={`On the FM-1, slot ${nums}${waits ? ": waiting for Sync" : ""}`} className={cn("shrink-0 border border-current px-1 text-[10px] font-semibold leading-[15px] text-muted", waits && "text-[#ff7a47]")}>{nums}</span>}
         <span className="min-w-[47px] shrink-0 text-right text-[11px] text-muted">{bpm}</span></>}
     </div>
@@ -68,7 +65,7 @@ export function Library() {
     <>
       <Head k="lib" title="Library"><span className="flex-1" /><Info label="About the library" lines={HINTS} /><span className="tracking-normal text-muted">{n} set{n === 1 ? "" : "s"}</span></Head>
       {side.lib && <>
-        <section aria-label="Library" data-drop="lib" data-size="lib" style={sizeOf("lib")} className={cn("flex flex-col", into && "bg-[#1f1814]")}
+        <section aria-label="Library" data-drop="lib" className={cn("flex shrink-0 flex-col", into && "bg-[#1f1814]")}
           onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setFiles(true); } }} onDragLeave={() => setFiles(false)}
           onDrop={(e) => { if (hasFiles(e)) { e.preventDefault(); setFiles(false); importFiles([...e.dataTransfer.files]); } }}>
           <div className="flex shrink-0 gap-1 px-2.5 pb-[5px] pt-[7px]">
@@ -77,13 +74,12 @@ export function Library() {
             <label title=".bln1 files, one or many: what the web Studio's Download gave you too. Or drop them here" className="h-6 cursor-pointer border border-rule px-1.5 text-[10px] font-semibold uppercase leading-[22px] tracking-[.03em] hover:border-ink">Import
               <input id="import" type="file" accept=".bln1,.dub1" multiple hidden onChange={(e) => { const got = [...e.target.files]; e.target.value = ""; importFiles(got); }} /></label>
           </div>
-          <div data-scroll="" className="min-h-0 flex-auto overflow-y-auto px-2.5 pb-2">
+          <div className="px-2.5 pb-2">
             {rows.map((it) => <Row key={it.id} it={it} last={it === st.lib[n - 1]} />)}
             {!rows.length && <p className="my-2 text-muted">{q ? "No set matches." : "No sets."}</p>}
             {readyGone().length > 0 && <Btn className="mt-2 h-6 px-1.5 text-[10px] tracking-[.03em]" onClick={readyBack}>Restore ready-made sets</Btn>}
           </div>
         </section>
-        <Bar k="lib" label="Resize the library" />
       </>}
     </>
   );

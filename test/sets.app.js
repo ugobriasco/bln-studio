@@ -8,9 +8,12 @@ if (!need(HOST, "host/build_host.sh in bln-1")) process.exit(0);
 await run("sets", { fm1: "wait 600\n" }, async ({ page, js, is, link, shot }) => {
   const slot = (i) => page.locator(`[data-drop="slot:${i - 1}"]`), row = (n) => page.locator(`[data-drop^="row:"]`, { hasText: n }).first(), bin = () => page.locator("[data-drop=bin]"), text = async (l) => (await l.innerText()).replace(/\s+/g, " ").trim();
   const drag = async (from, to, dy = 0) => {
-    const a = await from.boundingBox(), x = a.x + 40, y = a.y + a.height / 2;
+    await from.scrollIntoViewIfNeeded(); const a = await from.boundingBox(), x = a.x + 40, y = a.y + a.height / 2;
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 14, y + 8, { steps: 3 }); await sleep(40);
-    const b = await to.boundingBox(); await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy, { steps: 5 }); await sleep(40); await shot("sets-drag"); await page.mouse.up(); await sleep(60);
+    let b = await to.boundingBox();
+    const box = await page.locator("aside[data-scroll]").boundingBox(), seen = () => b.y > box.y + 34 && b.y + b.height < box.y + box.height - 34;   // (out of sight: held at the sidebar's edge till it scrolls there)
+    if (!seen()) { await page.mouse.move(x, b.y < box.y + 9 ? box.y + 8 : box.y + box.height - 8, { steps: 3 }); for (let i = 0; i < 60 && !seen(); i++) { await sleep(30); b = await to.boundingBox(); } await page.mouse.move(x, box.y + box.height / 2); await sleep(80); b = await to.boundingBox(); }
+    await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy, { steps: 5 }); await sleep(40); await shot("sets-drag"); await page.mouse.up(); await sleep(60);
   };
   // (what is on the FM-1, asked of it again, not of the app)
   const there = () => js(`(async () => { studio.st.devOp++; try { await studio.st.pollP; return (await studio.st.dev.list()).filter((e) => e.kind === 2).map((e) => e.index + 1 + " " + e.name).join(); } finally { studio.st.devOp--; } })()`);

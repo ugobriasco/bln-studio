@@ -11,7 +11,7 @@ import { parse, build, nameField, nameFits, name as fieldText, FULL } from "../b
 import { T } from "../bln1/bln1cuetables.js";
 import { LIFT, MODES_FROM, P_SMODE } from "../bln1/bln1makeset.js";
 
-export { T };
+export { T, P_SMODE };
 export const FORMAT = T.format, NPAR = T.npar, NPIECES = 8, FRAME = 16128, FRAMES = 17, WORK = 1, SET = 2;
 export const NSETS = 8, PREP = 2;                   // (the frame store: 17 frames, 2 kept erased ahead of a write)
 
@@ -74,6 +74,8 @@ export function openSet(bytes) {
 // here is kept as it came
 //   synth: the Play synth's recording, { bars: 1 | 2 | 4, notes: [[step, length, MIDI note]] in sixteenths, sound: { voice,
 //   cut, .. } (panel.js's LIVE) }
+//   pings, bass: notes of 2 or 4 bars, { bars, more: [the bars after the first, a step byte each (noteStep)] }: the first
+//   bar is the set's own, all an FM-1 plays
 const STUDIO = "STUD", isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 function readStudio(ch) {
   if (ch.id !== STUDIO) return null;
@@ -134,14 +136,45 @@ export const NOTE_TRACKS = ["Chord", "Pings", "Bass"];
 export const NOTE_TIE = 0x7f, NOTE_ACC = 0x80, NOTE_ROOT = 64;
 const noteW = (t, k) => T.params.findIndex((q) => q.name === `${t} notes ${k + 1}`);
 export const hasNotes = () => noteW("Bass", 0) >= 0;
-export function written(piece, t) { if (!hasNotes()) return false; for (let k = 0; k < 8; k++) if (piece.par[noteW(t, k)]) return true; return false; }
-export function noteStep(piece, t, s) { return ((piece.par[noteW(t, s >> 1)] & 0xffff) >> ((s & 1) * 8)) & 0xff; }
+const longer = (piece, t) => { const x = piece.studio && piece.studio[t.toLowerCase()]; return t !== "Chord" && isObj(x) && (x.bars === 2 || x.bars === 4) && Array.isArray(x.more) ? x : null; };
+export const noteBars = (piece, t) => { const x = longer(piece, t); return x ? x.bars : 1; };
+export function written(piece, t) { if (!hasNotes()) return false; if (longer(piece, t)) return true; for (let k = 0; k < 8; k++) if (piece.par[noteW(t, k)]) return true; return false; }
+export function noteStep(piece, t, s) { if (s > 15) { const x = longer(piece, t); return x && s < 16 * x.bars ? x.more[s - 16] & 0xff : 0; } return ((piece.par[noteW(t, s >> 1)] & 0xffff) >> ((s & 1) * 8)) & 0xff; }
 export function setNoteStep(piece, t, s, v) {
+  if (s > 15) {
+    const x = longer(piece, t);
+    if (x && s < 16 * x.bars) piece.studio = { ...piece.studio, [t.toLowerCase()]: { ...x, more: Array.from({ length: 16 * (x.bars - 1) }, (_, i) => (i === s - 16 ? v & 0xff : x.more[i] | 0)) } };
+    return;
+  }
   const i = noteW(t, s >> 1), w = piece.par[i] & 0xffff, sh = (s & 1) * 8;
   const n = (w & ~(0xff << sh)) | ((v & 0xff) << sh);
   piece.par[i] = n > 32767 ? n - 65536 : n;
 }
-export function clearNotes(piece, t) { for (let k = 0; k < 8; k++) piece.par[noteW(t, k)] = 0; }
+// 1, 2 or 4 bars (Pings, Bass): a bar added is the one it repeats
+export function setNoteBars(piece, t, bars) {
+  const was = noteBars(piece, t), all = Array.from({ length: 16 * bars }, (_, i) => noteStep(piece, t, i % (16 * was)));
+  piece.studio = { ...piece.studio };
+  if (bars > 1) piece.studio[t.toLowerCase()] = { bars, more: all.slice(16) }; else delete piece.studio[t.toLowerCase()];
+}
+// the notes, each with its holds: [{ s, len, b }], and put in
+export function noteList(piece, t) {
+  const n = 16 * noteBars(piece, t), out = [];
+  for (let s = 0; s < n; s++) {
+    const b = noteStep(piece, t, s), v = b & 0x7f;
+    if (!v || v === NOTE_TIE) continue;
+    let len = 1;
+    while (s + len < n && (noteStep(piece, t, s + len) & 0x7f) === NOTE_TIE) len++;
+    out.push({ s, len, b });
+  }
+  return out;
+}
+export function setNoteList(piece, t, list, bars = noteBars(piece, t)) {
+  if (bars !== noteBars(piece, t)) setNoteBars(piece, t, bars);
+  const all = Array(16 * bars).fill(0);
+  for (const n of list) for (let k = 0; k < n.len && n.s + k < all.length; k++) all[n.s + k] = k ? NOTE_TIE : n.b;
+  all.forEach((v, s) => setNoteStep(piece, t, s, v));
+}
+export function clearNotes(piece, t) { if (longer(piece, t)) setNoteBars(piece, t, 1); for (let k = 0; k < 8; k++) piece.par[noteW(t, k)] = 0; }
 
 // ---------------------------------------------------------------- what BLN-1 plays before you write it
 // Home patterns, the ones the engine starts from (amb.c). Copied here: keep them in step with GROOVE, GROOVE_PAT,
@@ -448,8 +481,9 @@ export function checkSet(bytes, f, takes = () => 0, reads = f) {
   }
   const song = (p, k) => p.name || `song ${k + 1}`, left = [];
   set.pieces.forEach((p, k) => {
-    const r = recording(p), n = p.par.filter((v, i) => v !== clamp(i, v)).length, more = Object.keys(p.studio).filter((x) => x !== "synth");
+    const r = recording(p), n = p.par.filter((v, i) => v !== clamp(i, v)).length, more = Object.keys(p.studio).filter((x) => !["synth", "pings", "bass"].includes(x));
     if (r) left.push(`${song(p, k)}: its synth recording (${r.notes.length} note${r.notes.length > 1 ? "s" : ""})`);
+    for (const t of ["Pings", "Bass"]) if (noteBars(p, t) > 1) left.push(`${song(p, k)}: its ${t.toLowerCase()} after the first bar (${noteBars(p, t)} bars here)`);
     if (more.length) left.push(`${song(p, k)}: ${more.join(", ")}`);
     if (n) left.push(`${song(p, k)}: ${n} value${n > 1 ? "s" : ""} past the range, set to its end`);
   });

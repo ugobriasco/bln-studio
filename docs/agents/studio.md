@@ -59,7 +59,9 @@ it, and would ask again after each update of an app without a developer certific
 ## The sidebar and the FM-1's slots
 
 Ugo, 2026-12-27, from a mock he approved: all of it in the sidebar; one stack hanging from the top; the FM-1's part has only Sync
-and Clear, or Connect. Loading a set is left to the FM-1's Set page.
+and Clear, or Connect. Loading a set is left to the FM-1's Set page. Later that day: "The sections in the side menu should be
+together as a block, no hidden scroll". So every section is as tall as what's in it, only folding is kept, and the `aside` alone scrolls
+(`data-scroll`: a drag held at its edge scrolls it).
 
 - `src/engine/slots.js`: `st.slots` is what the FM-1 holds, `st.want` what it will hold. Sync goes one way, to the FM-1.
   Two sets are the same by `M.fingerprint` (names and values, in the format the FM-1 reads), not by their bytes.
@@ -67,12 +69,29 @@ and Clear, or Connect. Loading a set is left to the FM-1's Set page.
   `versions`. That is how a slot is known to be older than the library, and why a rename makes a version.
 - `sync()` in `device.js`: one set goes by COMMIT, several by RESTORE (one GLO; the FM-1's screen says "RESTORE BACKUP?"), an
   emptied slot by DELETE (a GLO each). It reads the slots it is about to change first, and stops if they changed meanwhile.
-- `src/engine/drag.js` is pointer events, not HTML5 drag and drop: `data-drop` says what a place takes. `side.js` is the layout.
+- `src/engine/drag.js` is pointer events, not HTML5 drag and drop: `data-drop` says what a place takes. `side.js` is what's folded.
 
 - Before anything is written, `check.js` checks every set to be sent (Ugo, 2026-12-27: "Important is that we do a consistency
   check of a given session before syncing to fm1"): `M.checkSet` (it opens, fits, reads back the same, values in range, what is
   lost), then a second, silent `amb.wasm` loads it, so the firmware itself answers. One wrong set stops the whole Sync; what
   the FM-1 won't have is listed and asked. A new key in the Studio's own part (below) needs its line in `checkSet`.
+
+## Clips
+
+Ugo, 2026-12-27: "manage patterns (drums section of a song or chord, synth recording) ... CRUD able in the side menu and potentially
+ported in a song", and "the user, by playing around is always able to save a clip of a specific channel". From a mock he approved.
+
+- `src/studio/clips.js`: what a clip is (drums, chords, notes), taken from a song (`clipOfSong`), put into one (`putClip`), or made
+  from what was heard (`clipHeard`). The pattern only, never the sound. A song gets a copy. Chords move to the song's key;
+  notes are semitones from the root (the chord's for pings and bass, the key's for the synth).
+- `src/engine/clips.js`: the actions, all through `act()`. Putting one into a song passes `act` what that part was, so Undo puts it
+  back (`whenPut`). Those steps are dropped from `st.past` when another set is opened. `from` remembers the part a notes clip came from.
+- `src/engine/heard.js`: the worklet's `played` (bln-1's `web_ev`), the last bars of it. "+ Clip" takes what is written; for a part
+  BLN-1 plays by itself, its last 4 whole bars (chords: the last 4 it went to); for the synth without REC, the bars up to the last note.
+- Play in a clip's window: `st.trying` makes `hearBytes` send a copy of the song with the clip in and every other part silent
+  (Endless and unvaried). On the synth `tryRecording` puts it in without it becoming the song's recording.
+- Files: `Clips/<name>.json` in the library's folder, their order in `library.json`. Changed by hand, they count at the next start.
+- Not on Noise: a song can't take a written noise.
 
 ## What only the Studio keeps
 
@@ -83,6 +102,9 @@ Ugo, 2026-12-27: "Studio should save songs only in the local machine. Porting se
 - `M.saveSet` writes it (the disk, no size limit), `M.forFm1` doesn't (the FM-1, the emulator, at most a frame). `fingerprint` ignores it.
 - `synth`: the Play synth's recording and its sound. Made in the emulator: `synth.js` takes it from the worklet's `syn` and puts a
   song's own in (`synput`) as the emulator goes to that song. bln-1's `docs/agents/play-synth.md` has the other side. At most 48 notes play.
+- `pings`, `bass`: `{ bars: 2 | 4, more: [step bytes] }`, the bars after the first. The first stays in the set's own values, all an FM-1
+  plays. `noteStep`/`setNoteStep` take steps past 15, so the lanes and windows edit them bar by bar. The emulator is given them
+  beside the set (`notes`; bln-1's `docs/agents/written-notes.md`). Still one note at a time.
 
 ## Sync
 
@@ -98,7 +120,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 `npm test` = lint, build, then `test/`:
 
 - `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
-- `*.app.js`: the real app driven by Playwright. `ui` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
+- `clips.test.js`: Node only, clips and their files. `*.app.js`: the real app driven by Playwright. `ui` and `clips` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 
 The FM-1 parts need a bln-1 checkout at `../bln-1` (or `BLN1=path`) with `build/host/amb_host_bln` (`host/build_host.sh`

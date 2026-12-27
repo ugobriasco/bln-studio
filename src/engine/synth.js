@@ -6,7 +6,7 @@ import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
 import { post, whenEmu } from "./emulator.js";
 import { synth } from "./panel.js";
-import { edited, piece, say, st, whenOpened } from "./state.js";
+import { edited, piece, say, st, whenOpened, whenPut } from "./state.js";
 
 const KNOBS = ["voice", "cut", "res", "sdrive", "crush", "level", "sync", "loop", "filt", "env", "att", "dec", "sus", "rel"], HEAD = 2 + KNOBS.length;   // (amb.h's EN_SY_*)
 let own = null, id = 0;                            // (the song whose recording is in: { p, id, events })
@@ -21,7 +21,15 @@ function putIn(p) {
   if (sound) { Object.assign(st.pn.v, sound); Object.assign(synth.known, sound); }
   post({ type: "synput", id, knobs: !!sound, bytes: b.buffer }, [b.buffer]);
 }
-const goTo = (k) => { const p = st.set && st.set.pieces[k]; if (!own || own.p !== p) putIn(p); };
+whenPut((p) => { if (own && own.p === p) putIn(p); });
+// a clip tried on the synth (clips.js): r, a recording that is no song's; null: the song's own again
+export function tryRecording(p, r) {
+  if (r) { const x = { studio: { synth: r } }; putIn(x); own.p = null; own.tried = true; } else if (own && own.tried) putIn(p);
+}
+const goTo = (k) => {
+  if (own && own.tried) return;
+  const p = st.set && st.set.pieces[k]; if (!own || own.p !== p) putIn(p);
+};
 whenEmu("set", goTo); whenEmu("song", goTo);
 whenEmu("off", () => { own = null; });
 whenEmu("syn", (b) => {
