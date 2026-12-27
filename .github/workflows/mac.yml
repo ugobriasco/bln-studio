@@ -50,9 +50,12 @@ jobs:
         run: |
           cd release
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            gh release create "$TAG" --verify-tag --title "BLN Studio $VERSION" --latest \
-              --notes "Mac with an Apple chip: the arm64 .dmg. Mac with an Intel chip: x64. An app already installed updates itself." \
-              *.dmg *.zip latest.json
+            # (a release Ugo made with the tag is there already, with its own title and notes: it only gets the files)
+            gh release view "$TAG" > /dev/null 2>&1 ||
+              gh release create "$TAG" --verify-tag --prerelease --title "BLN Studio $VERSION" \
+                --notes "Mac with an Apple chip: the arm64 .dmg. Mac with an Intel chip: x64. An app already installed updates itself."
+            gh release upload "$TAG" --clobber *.dmg *.zip latest.json
+            gh release edit "$TAG" --prerelease=false --latest                # (from here the apps see it)
             # the apps only fetch the last release's .zip: the ones before keep their .dmg alone
             for t in $(gh release list --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName'); do
               [ "$t" = "$TAG" ] && continue
