@@ -12,7 +12,7 @@ import { HostLink } from "./hostlink.js";
 export const SHOTS = process.env.SHOTS || "";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
-export const check = (ok, what) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) failed++; return ok; };
+export const check = (ok, what) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) { failed++; process.exitCode = 1; } return ok; };
 
 // one port, "FM-1": what the page sends goes to __sx (to the simulator), __in(bytes) is MIDI in from it
 const FAKE = () => {

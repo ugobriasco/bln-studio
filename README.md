@@ -6,7 +6,22 @@ app for macOS, Windows and Linux.
 BLN-1 itself runs inside it, so you hear a set without an FM-1, and it works offline. To try the idea in a browser first,
 there is a free demo: [Learn](https://ugobriasco.github.io/bln-1/learn/).
 
-## Run it
+## Install it on a Mac
+
+1. Download the `.dmg` from the [latest release](https://github.com/ugobriasco/bln-studio/releases/latest):
+   `arm64` for a Mac with an Apple chip, `x64` for one with an Intel chip.
+2. Open it, drag BLN Studio into **Applications**, and open it from there.
+3. macOS blocks it the first time, as it isn't signed with an Apple developer account. Go to System Settings > Privacy &
+   Security, scroll down, and press **Open Anyway**.
+
+4. Press **Set up updates** in the bar and paste a GitHub token, as this repository is private.
+   [Make one here](https://github.com/settings/personal-access-tokens/new): only the repository `bln-studio`, permission
+   Contents: Read-only. When it expires, the button comes back.
+
+From then on it updates itself. When a new version is ready, **Restart to update** shows in the bar; it also installs when
+you quit. To look for one yourself: BLN Studio > Check for Updates…
+
+## Run it from the source
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 

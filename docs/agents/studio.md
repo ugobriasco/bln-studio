@@ -6,7 +6,8 @@ packaged app holds only `dist/`, `electron/` and `LICENSE`.
 ## Files
 
 - `electron/main.js`: the window. Serves `dist/` from `app://studio/` (so IndexedDB has one origin, and the worklet and
-  wasm load as on a site), with a CSP. No preload and no Node in the page. Only the `midi` and `midiSysex` permissions
+  wasm load as on a site), with a CSP. No Node in the page; `preload.cjs` gives it the
+  update's state and the restart, nothing else. Only the `midi` and `midiSysex` permissions
   are granted; links open in the browser only for the hosts in `OUT`. Single instance (one library, one FM-1).
   - Don't `await app.whenReady()` at the top level: in an ES module main it deadlocks.
   - `backgroundThrottling: false`: the FM-1 is polled every 40 ms, also from behind another app.
@@ -71,9 +72,9 @@ BLN-1's sets. On a server run them under `xvfb-run`; as root the harness adds `-
 - The app's own dialogs in place of `prompt` and `confirm`. Import takes many files. Ctrl/Cmd+S saves. Esc closes the
   front window wherever the focus is. Closing with unsaved changes asks.
 - No phone layout: the window is at least 1080 x 680.
-- Fonts are bundled; nothing is fetched from the network.
+- Fonts are bundled; the page fetches nothing from the network. Only the updater does (`releases.md`).
 
 ## Open
 
-- Tried on Linux only (from source and packaged). Not tried: macOS, Windows, a real FM-1.
-- No CI, no signed or notarised builds.
+- Tried on Linux, and on macOS only as far as `test/update.mac.js` goes. Not tried: Windows, a real FM-1.
+- No signed or notarised builds.

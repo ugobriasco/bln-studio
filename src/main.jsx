@@ -6,6 +6,7 @@ import { fm } from "./engine/emulator.js";
 import { letGoKey, synth } from "./engine/panel.js";
 import { mir } from "./engine/remote.js";
 import { say, st } from "./engine/state.js";
+import "./engine/updates.js";
 import { closeFront } from "./engine/windows.js";
 import * as M from "./studio/model.js";
 import "./styles.css";
