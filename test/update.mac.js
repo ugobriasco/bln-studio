@@ -24,7 +24,7 @@ const server = http.createServer((q, r) => {
 await new Promise((r) => server.once("listening", r));
 
 await build({ mac: ["dir"], [process.arch]: true, publish: "never", config: { directories: { output: "release/old" },
-  extraMetadata: { version: "0.0.0-old", build: 1, updates: `http://127.0.0.1:${server.address().port}/` } } });
+  extraMetadata: { version: "0.0.0-old", buildNumber: 1, updates: `http://127.0.0.1:${server.address().port}/` } } });
 fs.rmSync(APP, { recursive: true, force: true });
 execFileSync("ditto", [path.join(RELEASE, "old", process.arch === "arm64" ? "mac-arm64" : "mac", "BLN Studio.app"), APP]);
 check(installed() === "0.0.0-old", "the older app is in Applications");

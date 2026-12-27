@@ -14,7 +14,7 @@ itself, with no reinstalling. No Apple developer account. The repo stays private
 
 - `.github/workflows/mac.yml`, `scripts/mac.js`, `scripts/version.js`. `package.json`'s version stays `0.0.0`: git gives it.
 - A hash doesn't sort, so `build` (2 x the commits up to it, + 1 for a tag) orders the builds. It is in the app's own
-  `package.json` and in `latest.json`. So never rewrite main's history, and tag only commits on main.
+  `package.json` (as `buildNumber`: electron-builder keeps `build` for itself) and in `latest.json`. So never rewrite main's history, and tag only commits on main.
 - Secret `RELEASES_TOKEN`: a fine-grained token, Contents read and write on `bln-studio-releases` only. It expires: when
   Publish answers 401, make a new one. That repo needs at least one commit (a README), or no release can be made.
 - Mac minutes come out of Ugo's private allowance at 10x Linux. Don't add Mac jobs lightly. No artifacts are uploaded:

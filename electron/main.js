@@ -22,7 +22,7 @@ async function serve(request) {
 }
 
 // Updates: only what CI built for macOS knows its place among the builds (scripts/mac.js)
-const { build, updates } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8"));
+const { buildNumber: build, updates } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8"));
 const page = () => BrowserWindow.getAllWindows()[0];
 let up = null, restarting = false;
 function startUpdates() {

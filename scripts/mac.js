@@ -14,7 +14,7 @@ const ref = process.env.GITHUB_REF || "", v = versionOf(ref, git), onMain = ref 
 console.log(v);
 fs.rmSync("release", { recursive: true, force: true });
 const made = await build({ mac: onMain ? ["zip"] : ["dmg", "zip"], arm64: true, x64: true, publish: "never",
-  config: { extraMetadata: { version: v.version, build: v.build, commit: v.commit } } });
+  config: { extraMetadata: { version: v.version, buildNumber: v.build, commit: v.commit } } });
 
 const files = {};
 for (const arch of ["arm64", "x64"]) {
