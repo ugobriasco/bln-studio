@@ -3,8 +3,8 @@
 Design sets for [BLN-1](https://github.com/ugobriasco/bln-1), hear them, and play them on the M-VAVE FM-1. A desktop
 app for macOS, Windows and Linux.
 
-It is the BLN Web Studio as an app: the same grid, the same panel, the same windows. BLN-1 itself runs inside it, so you
-hear a set without an FM-1, and it works offline.
+BLN-1 itself runs inside it, so you hear a set without an FM-1, and it works offline. To try the idea in a browser first,
+there is a free demo: [Learn](https://ugobriasco.github.io/bln-1/learn/).
 
 ## Run it
 
@@ -34,11 +34,11 @@ delete the sets on it.
 - **Mirror FM-1** (over the panel, on by default): what you press, turn and play on the FM-1 happens in the app too.
   It needs firmware newer than BLN-1 0.1.1.
 
-## Your sets from the Web Studio
+## Your sets from the browser
 
 The app has its own library, and can't see the one in your browser. To bring your sets over:
 
-1. In the Web Studio, open each set and press Download.
+1. On the [Learn](https://ugobriasco.github.io/bln-1/learn/) page (the Web Studio before), open each set and press Download.
 2. In the app, press **Import sets** and pick all the files at once.
 
 Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
