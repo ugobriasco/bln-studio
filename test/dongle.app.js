@@ -8,7 +8,7 @@ import { check, run, sleep } from "./app.js";
 import { HOST, need } from "./bln1.js";
 
 if (!need(HOST, "host/build_host.sh in bln-1")) process.exit(0);
-await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, link, shot, tmp }) => {
+await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, shot, tmp }) => {
   const fm = async (...l) => { for (const x of l) await link.cmd(x); await sleep(250); };
   // (a line is echoed as it starts: the next one's echo says it is done)
   const own = async (what, v) => { const n = link.log.length; await link.cmd(`expect ${what} ${v}`); await link.cmd("wait 1"); return !link.log.slice(n).some((l) => /FAIL/.test(l)); };
@@ -55,6 +55,23 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, link, shot, tm
   check(await js(`document.querySelectorAll("[data-k][data-press]").length`) === 1, "the key shows as down");
   await shot("dongle-strip");
   await fm("key w0 up"); await is("studio.st.pn.strip === ''", "and let go");
+  // held long enough to open its knobs, a key goes dark again: from the FM-1, then with the mouse, let go over it, beside it,
+  // and with the window left meanwhile
+  const dark = `!document.querySelector("#panel [data-k][data-press]") && !studio.fm.keys`, stuck = [];
+  for (const k of ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "b8"]) {
+    await link.cmd(`key ${k} down`); const on = await until(`document.querySelectorAll("#panel [data-k][data-press]").length === 1 && studio.st.pn.strip`, 2000);
+    await link.cmd(`key ${k} up`); if (!on || !(await until(dark, 1500))) stuck.push(k);
+  }
+  check(!stuck.length, `keys held on the FM-1: lit, then dark${stuck.length ? "; not: " + stuck.join(" ") : ""}`);
+  const noise = await js("[...document.querySelectorAll('#panel [data-k]')].find((e) => e.textContent === 'Noise').dataset.k"), box = await page.locator(`#panel [data-k='${noise}']`).boundingBox();
+  for (const how of ["over it", "beside it", "the window left"]) {
+    await page.mouse.move(box.x + 10, box.y + 10); await page.mouse.down(); await sleep(700);
+    if (how === "beside it") await page.mouse.move(box.x + 210, box.y + 10);
+    if (how === "the window left") await js(`window.dispatchEvent(new Event("blur"))`); else await page.mouse.up();
+    await is(`${dark} && studio.st.pn.strip === "Noise strip" && !studio.st.pn.down.size`, `Noise held with the mouse, let go ${how}: dark, its knobs stay`, 1500);
+    if (how === "the window left") await page.mouse.up();
+    await page.click("#panel >> text=✕"); await sleep(200);
+  }
   const song = await js("studio.st.piece");
   await fm("turn PRESET 1"); await is(`studio.st.piece !== ${song}`, "PRESETS: the song", 8000);
   await sleep(1200); check(await js("studio.st.piece === studio.mir.last.piece"), "the emulator on it too");

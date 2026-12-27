@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { typeDown, typeUp } from "./engine/instrument.js";
 import { libLoad, openItem, readyLoad, save } from "./engine/library.js";
 import { fm } from "./engine/emulator.js";
-import { synth } from "./engine/panel.js";
+import { letGoKey, synth } from "./engine/panel.js";
 import { mir } from "./engine/remote.js";
 import { say, st } from "./engine/state.js";
 import { closeFront } from "./engine/windows.js";
@@ -17,6 +17,7 @@ document.addEventListener("keydown", (e) => {
   else typeDown(e);
 });
 document.addEventListener("keyup", typeUp);
+window.addEventListener("blur", letGoKey);
 window.addEventListener("beforeunload", (e) => { if (st.dirty) e.preventDefault(); });   // (electron/main.js asks)
 
 createRoot(document.getElementById("root")).render(<App />);

@@ -68,7 +68,7 @@ function Key({ i, k, lit, black, style }) {
   const click = (e) => { if (e.detail) return; const shift = e.shiftKey; keyDown(i, false); setTimeout(() => keyUp(i, shift), 120); };
   return (
     <button type="button" data-k={i} data-press={press || undefined} data-lit={lit || undefined} title={k.help} aria-label={k.help} aria-pressed={lit} style={style} onClick={click}
-      onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); keyDown(i, e.shiftKey); }} onPointerUp={(e) => keyUp(i, e.shiftKey)} onPointerCancel={() => keyUp(i, false, true)}
+      onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); keyDown(i, e.shiftKey); }} onPointerUp={(e) => keyUp(i, e.shiftKey)} onPointerCancel={() => keyUp(i, false, true)} onLostPointerCapture={() => keyUp(i, false, true)}
       className={cn("min-w-0 touch-none overflow-hidden rounded-[10px] border-2 border-transparent bg-[#d9dadc] px-px font-key text-[11.5px] font-semibold leading-[1.05] text-[#1a1a1a] hover:border-[#111]", black ? "absolute top-0 h-[38px] w-[5.7%] bg-[#b4b6ba] low:h-7" : "mx-[7%] h-[50px] low:h-[38px]",
         lit && (black ? "bg-[#22b8a6]" : "bg-[#ff8a4c]"), k.acc && "shadow-[inset_0_0_0_3px_#fff]", k.root && "border-white", press && PRESSED)}>{k.label}</button>
   );

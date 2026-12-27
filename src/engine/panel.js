@@ -129,6 +129,8 @@ export function keyUp(k, shift, cancelled = false) {
   if (no) say(no, true); else edited();
 }
 
+export const letGoKey = () => { if (bed.k >= 0) keyUp(bed.k, false, true); };   // (the window left with a key held: its release is never told)
+
 // ---------------------------------------------------------------- the emulator's side of it
 export function quick(i, v, k) {                    // a value with a MIDI controller of its own: heard at once, the set follows
   const cc = N.PAR_CC[i], level = TRACKS.some((t) => t.level === i);
