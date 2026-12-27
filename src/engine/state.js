@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// BLN Studio's state: one object, changed in place by the engine (src/engine), drawn by React (src/ui). Whatever changes
+// it calls bump() after; every component that reads it goes through useStudio(). The step playing is a store of its
+// own (useStep): it moves eight times a second, and only the playheads follow it.
+import { useSyncExternalStore } from "react";
+import * as N from "../studio/panel.js";
+
+function store() {
+  let version = 0;
+  const subs = new Set();
+  const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
+  return { bump: () => { version++; for (const f of subs) f(); }, use: () => useSyncExternalStore(subscribe, () => version) };
+}
+const all = store(), step = store();
+export const bump = all.bump, useStudio = all.use, stepMoved = step.bump;
+export function useStep() { step.use(); return st.ph.step; }
+
+export const st = {
+  msg: { text: "", err: false }, ask: null, readyFailed: false,
+  // what's open: the library's item, the set, its piece; rev counts the edits
+  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], ready: [],
+  // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)
+  track: 0, bar: 0, page: { bass: 0, noise: 0, chord: 0 }, mute: new Set(), solo: -1, wrote: 0,
+  // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
+  sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,
+  // the windows: open, where, which on top; the sound-keys window's key; the sidebars folded
+  open: { inst: false, fm1: false, keys: false }, pos: {}, order: [], key: 1, libFolded: false, evoFolded: false,
+  // the panel: its page, the drum lane, the step or strip held open, the playing knobs, the keys down with the mouse
+  pn: { page: "Form", lane: 0, step: -1, strip: "", v: N.liveDefaults(), remote: true, said: "", master: 44, down: new Set(), song: null },
+  // the step playing; the chord of a Loop sounding
+  ph: { step: -1, t: 0 }, sounding: "",
+  // the emulator, as it last said
+  emuOn: false, emuStarting: false, playing: false, emuBars: null, emuKeys: 0, emuRec: 0, emuView: "", emuMirror: false, frames: 0,
+  // the FM-1: the device, what it holds, Live, the polling
+  dev: null, devText: "FM-1 not connected", devTone: "", list: null, work: null, sendSlot: 0, live: false, sent: null, linking: false,
+  devOp: 0, pollP: null, polling: false, remoteOk: null, remoteShown: false, fmStep: 0x80, fmT: 0, fmDown: { btn: 0, keys: 0 },
+};
+export const piece = () => st.set && st.set.pieces[st.piece];
+export const say = (text, err = false) => { st.msg = { text, err }; bump(); };
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// a question in a dialog of the app's own (Electron has no window.prompt): resolves to the text typed, true or false;
+// null when closed. { text, ok, input: the text to start from, max }
+export function ask(q) { return new Promise((res) => { st.ask = { ...q, done: (v) => { st.ask = null; bump(); res(v); } }; bump(); }); }
+
+// an edit: the set isn't saved, the emulator and a Live FM-1 hear it. (They register here: nothing imports them back)
+const hearing = { edit: [], open: [] };
+export const whenEdited = (f) => { hearing.edit.push(f); };
+export const whenOpened = (f) => { hearing.open.push(f); };
+export function edited() { st.dirty = true; st.rev++; for (const f of hearing.edit) f(); bump(); }
+export function onOpen() { for (const f of hearing.open) f(); }     // (another set, or another of its songs)

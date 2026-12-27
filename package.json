@@ -1,0 +1,76 @@
+{
+  "name": "bln-studio",
+  "productName": "BLN Studio",
+  "version": "0.1.0",
+  "description": "Design sets for BLN-1, hear them, and play them on the FM-1. A desktop app.",
+  "license": "GPL-3.0-only",
+  "author": "Ugo Briasco",
+  "repository": "github:ugobriasco/bln-studio",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource/barlow-semi-condensed": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/space-grotesk": "^6.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "lint": "eslint .",
+    "test": "npm run lint && npm run build && node --test --test-concurrency=2 'test/*.test.js' 'test/*.app.js'",
+    "sync": "node scripts/sync-bln1.js",
+    "dist": "vite build && electron-builder"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "build": {
+    "appId": "com.ugobriasco.bln-studio",
+    "productName": "BLN Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist",
+      "electron",
+      "LICENSE"
+    ],
+    "publish": null,
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        "dmg"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "executableName": "bln-studio"
+    }
+  }
+}

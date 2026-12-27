@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* BLN Studio's look, bln-1's (web/bln1.css): industrial. Concrete black, off-white, one safety orange; hard edges, rules;
+ * Space Grotesk to display, IBM Plex Mono for the rest. Everything else is Tailwind, in the components. */
+@import "tailwindcss";
+@import "@fontsource/space-grotesk/latin-500.css";
+@import "@fontsource/space-grotesk/latin-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@fontsource/barlow-semi-condensed/latin-600.css";
+
+@theme {
+  --color-ground: #111111; --color-bar: #161616; --color-panel: #1a1a1a; --color-ink: #e8e6e1; --color-muted: #a8a49c;
+  --color-rule: #333333; --color-accent: #ff5a1f; --color-good: #5fd38a;
+  --color-cell: #1b1b1a; --color-beat: #232322;              /* an empty step; on the beat */
+  --color-note: #9c5236; --color-tie: #7d4129;               /* a written note, its hold (muted: Ugo, 2026-12-16) */
+  --color-home: #8a8884; --color-hometie: #5c5a56;           /* BLN-1's own pattern */
+  --color-case: #3a3d42; --color-well: #26282c;              /* the FM-1's body */
+  --font-display: "Space Grotesk", "Arial Narrow", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-key: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif;
+}
+@custom-variant low (@media (max-height: 800px));              /* a low window: the panel tighter, the lanes the rest */
+@custom-variant narrow (@media (max-width: 1180px));
+
+@layer base {
+  :root { color-scheme: dark; }
+  html, body, #root { height: 100%; }
+  body { @apply bg-ground font-mono text-[12px] leading-[1.6] text-ink select-none; overflow: hidden; }
+  button, select { @apply cursor-pointer; }
+  button:disabled { @apply cursor-default; }
+  input[type="range"] { @apply cursor-pointer accent-accent; }
+  :is(a, button, input, select, summary, [tabindex]):focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  * { scrollbar-width: thin; scrollbar-color: #45443f transparent; }
+}

@@ -1,0 +1,53 @@
+# BLN Studio
+
+Design sets for [BLN-1](https://github.com/ugobriasco/bln-1), hear them, and play them on the M-VAVE FM-1. A desktop
+app for macOS, Windows and Linux.
+
+It is the BLN Web Studio as an app: the same grid, the same panel, the same windows. BLN-1 itself runs inside it, so you
+hear a set without an FM-1, and it works offline.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```sh
+npm install
+npm start
+```
+
+## Make an installer
+
+```sh
+npm run dist
+```
+
+It lands in `release/`, for the system you run it on: a `.dmg` on a Mac, an installer on Windows, an AppImage on Linux.
+The app isn't signed with a developer certificate, so macOS and Windows may warn the first time you open it on another
+computer.
+
+## With an FM-1
+
+Connect it by USB, then press **Connect** in the sidebar. From there you can send the open set to it and load, read or
+delete the sets on it.
+
+- **Live**: what you change in the app changes on the FM-1 as it plays.
+- **Mirror FM-1** (over the panel, on by default): what you press, turn and play on the FM-1 happens in the app too.
+  It needs firmware newer than BLN-1 0.1.1.
+
+## Your sets from the Web Studio
+
+The app has its own library, and can't see the one in your browser. To bring your sets over:
+
+1. In the Web Studio, open each set and press Download.
+2. In the app, press **Import sets** and pick all the files at once.
+
+Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
+
+## Licence
+
+GPL-3.0-only, see [LICENSE](LICENSE). The emulator is BLN-1's firmware, a fork of
+[DUB-1](https://github.com/sbegueria/fm1-dub) by sbegueria, itself a fork of
+[AMB-1](https://github.com/charlesvestal/fm1-amb) by Charles Vestal. The fonts are under the SIL Open Font License
+([public/licences/fonts.txt](public/licences/fonts.txt)).
+
+For how it's built, see [docs/agents/studio.md](docs/agents/studio.md).
