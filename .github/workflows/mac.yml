@@ -53,6 +53,11 @@ jobs:
             gh release create "$TAG" --verify-tag --title "BLN Studio $VERSION" --latest \
               --notes "Mac with an Apple chip: the arm64 .dmg. Mac with an Intel chip: x64. An app already installed updates itself." \
               *.dmg *.zip latest.json
+            # the apps only fetch the last release's .zip: the ones before keep their .dmg alone
+            for t in $(gh release list --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName'); do
+              [ "$t" = "$TAG" ] && continue
+              for f in $(gh release view "$t" --json assets --jq '.assets[].name | select(endswith(".zip"))'); do gh release delete-asset "$t" "$f" --yes; done
+            done
             exit
           fi
           gh release view "$TAG" > /dev/null 2>&1 ||

@@ -17,8 +17,9 @@ the user pastes in once.
 - A hash doesn't sort, so `build` (2 x the commits up to it, + 1 for a tag) orders the builds. It is in the app's own
   `package.json` (as `buildNumber`: electron-builder keeps `build` for itself) and in `latest.json`. So never rewrite main's history, and tag only commits on main.
 - `CSC_FOR_PULL_REQUEST`: else electron-builder doesn't sign on a pull request, not even ad hoc, and the updater refuses the build.
-- Mac minutes come out of Ugo's private allowance at 10x Linux. Don't add Mac jobs lightly. No artifacts are uploaded:
-  their storage quota has been hit before.
+- Mac minutes come out of Ugo's private allowance at 10x Linux. Don't add Mac jobs lightly. No Actions artifacts are
+  uploaded: their storage quota has been hit before. The builds are release files instead: `main-build` keeps only the
+  newest, and a tag removes the older releases' `.zip`s (their `.dmg`s stay).
 
 ## How the app updates (`electron/update.js`)
 
