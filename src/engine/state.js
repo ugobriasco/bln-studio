@@ -20,14 +20,16 @@ export const st = {
   msg: { text: "", err: false }, ask: null, readyFailed: false,
   // what's open: the library's item, the set, its piece; rev counts the edits
   item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], libDir: "", ready: [],
-  // the row chosen in the sidebar ({ at: "lib", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
+  // the clips (clips.js), those shown ("all" or a kind), the one in its window and its bar; what's tried there: { clip, part, was: it played }
+  clips: [], clipsOf: "all", clip: null, clipBar: 0, trying: null, heardAny: "",
+  // the row chosen in the sidebar ({ at: "lib" | "clip", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
   sel: null, past: [],
   // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)
-  track: 0, bar: 0, page: { bass: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,
+  track: 0, bar: 0, page: { bass: 0, pings: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,
   // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
   sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,
   // the windows: open, where, which on top; the sound-keys window's key; the sidebars folded
-  open: { inst: false, keys: false }, pos: {}, order: [], key: 1, evoFolded: false,
+  open: { inst: false, keys: false, clip: false }, pos: {}, order: [], key: 1, evoFolded: false,
   // the panel: its page, the drum lane, the step or strip held open, the playing knobs, the keys down with the mouse
   pn: { page: "Form", lane: 0, step: -1, strip: "", v: N.liveDefaults(), remote: true, said: "", master: 44, down: new Set(), song: null },
   // the step playing; the chord of a Loop sounding
@@ -49,9 +51,11 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function ask(q) { return new Promise((res) => { st.ask = { ...q, done: (v) => { st.ask = null; bump(); res(v); } }; bump(); }); }
 
 // an edit: the set isn't saved, the emulator and a Live FM-1 hear it. (They register here: nothing imports them back)
-const hearing = { edit: [], open: [] };
+const hearing = { edit: [], open: [], part: [] };
 export const whenEdited = (f) => { hearing.edit.push(f); };
 export const whenOpened = (f) => { hearing.open.push(f); };
+export const whenPut = (f) => { hearing.part.push(f); };        // (a song's part put in whole, by a clip or Undo: f(song))
 // (heard: the emulator did it itself, and needs no set sent)
 export function edited(heard = false) { st.dirty = true; st.rev++; for (const f of hearing.edit) f(heard); bump(); }
+export function partPut(p) { for (const f of hearing.part) f(p); edited(); }
 export function onOpen(heard = false) { for (const f of hearing.open) f(heard); }     // (another set, or another of its songs)

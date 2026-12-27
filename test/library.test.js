@@ -16,9 +16,9 @@ const sets = (dir) => fs.readdirSync(dir).filter((x) => x.endsWith(".bln1")).sor
 
 test("written, then read back: the sets, their order, their versions", () => {
   const dir = fresh(), [l, was] = opened(dir), a = item("ready:a.bln1", "Freitag", bytes(1), [{ at: 1000, bytes: bytes(9) }, { at: 1001, bytes: bytes(8) }]), b = item("b", "Halle 7", bytes(2));
-  assert.deepEqual(was, { sets: [], found: [], had: [] });
+  assert.deepEqual(was, { sets: [], found: [], had: [], clips: [] });
   l.write({ put: [a, b], order: ["b", "ready:a.bln1"], had: ["ready:a.bln1"] });
-  assert.deepEqual(opened(dir)[1], { sets: [b, a], found: [], had: ["ready:a.bln1"] });
+  assert.deepEqual(opened(dir)[1], { sets: [b, a], found: [], had: ["ready:a.bln1"], clips: [] });
   assert.deepEqual(sets(dir), ["Freitag.bln1", "Halle 7.bln1"]);
   assert.deepEqual([...fs.readFileSync(path.join(dir, "Freitag.bln1"))], [1]);
 });

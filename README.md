@@ -40,6 +40,19 @@ It lands in `release/`, for the system you run it on: a `.dmg` on a Mac, an inst
 The app isn't signed with a developer certificate, so macOS and Windows may warn the first time you open it on another
 computer.
 
+## Clips
+
+A clip is a drum pattern, a run of chords or a line of notes to use again in any song. They are in the sidebar, under your
+library.
+
+- **+ Clip** on a lane keeps what it plays, also while the music goes on. For a part BLN-1 plays by itself you get the last
+  4 bars. You can also drag the lane's name into Clips, or press **New** for an empty one.
+- Drag a clip onto a lane, or onto a song of the set. The song gets a copy, in its own key and with its own sounds, so
+  changing the clip later leaves the song as it is. **Undo** takes it back.
+- Click a clip for its icons: put it in the open song, edit, rename, duplicate, delete. In its window, **Play** lets you hear it
+  alone.
+- Pings and bass can be 2 or 4 bars long here. An FM-1 plays their first bar only; Sync tells you before.
+
 ## With an FM-1
 
 Connect it by USB, then press **Connect** in the sidebar. Its 8 sets show under your library.
@@ -73,6 +86,8 @@ In the folder `BLN Studio` inside your computer's Music folder: one `.bln1` file
 app: Settings > **Library folder**. Copy the folder to back everything up. A `.bln1` file you put in it is in the library the
 next time you open the app. The last 20 versions of each set are in `Earlier versions`, and the sets you deleted in `Deleted`
 (the last 50).
+
+Your clips are in the folder `Clips` there, a file each.
 
 A synth recording (REC on a Play page) is kept with its song here. The FM-1 can't store one yet.
 

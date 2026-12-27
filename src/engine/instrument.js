@@ -5,6 +5,7 @@ import * as M from "../studio/model.js";
 import { clockLoop, stepNow } from "./clock.js";
 import { post, startPlaying } from "./emulator.js";
 import { parKnob } from "./knob.js";
+import { barsOf, from } from "./notes.js";
 import { bump, edited, piece, say, st } from "./state.js";
 import { EVO, instrumentOf, ivName, NOTES_OF, pageKnobs, soundPages, soundParams, TRACKS } from "./tracks.js";
 
@@ -20,11 +21,11 @@ export function play(semi, on, step = null) {      // step: the FM-1's own key (
   lit(semi, on);
   if (on && pitched) st.lastSemi = semi;
   if (on) st.lastNote = pitched ? ivName(semi) : ins === 0 ? "♪" : "●";
-  const s = step !== null && step < 16 ? step : stepNow();
-  if (!st.rec || s < 0) { bump(); return; }
+  const now = step !== null && step < 16 ? step : stepNow(), s = now + (pitched ? from(p, tr) : 0), end = pitched ? 16 * barsOf(p, tr) : 16;
+  if (!st.rec || now < 0) { bump(); return; }
   if (pitched && on) {
     M.setNoteStep(p, tr, s, M.NOTE_ROOT + semi);
-    for (let k = s + 1; k < 16 && (M.noteStep(p, tr, k) & 0x7f) === M.NOTE_TIE; k++) M.setNoteStep(p, tr, k, 0);
+    for (let k = s + 1; k < end && (M.noteStep(p, tr, k) & 0x7f) === M.NOTE_TIE; k++) M.setNoteStep(p, tr, k, 0);
     st.recHeld[semi] = s;
   } else if (pitched) {
     const s0 = st.recHeld[semi];

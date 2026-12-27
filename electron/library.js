@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The library on the computer's disk (Ugo, 2026-12-27): a folder of .bln1 files, one a set, that one can open, copy and back
-// up. Beside them library.json (their order and what a .bln1 doesn't say), "Earlier versions" and "Deleted".
+// up. Beside them library.json (their order and what a .bln1 doesn't say), "Earlier versions", "Deleted", and "Clips": a .json file
+// each (src/studio/clips.js), their order in library.json.
 //   All of it is written at once, not awaited (the files are a few KB): quitting never cuts a write short. Each file is written
 //   beside its place and then put there, and library.json after the files it names: stopped anywhere, no set is lost.
 //   What's done in the folder by hand counts at the next start: a set put there, renamed, replaced or taken away.
@@ -9,7 +10,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const INDEX = "library.json", OLD = "Earlier versions", GONE = "Deleted", EXT = ".bln1", KEEP_GONE = 50, BIG = 1 << 20;
+const INDEX = "library.json", OLD = "Earlier versions", GONE = "Deleted", CLIPS = "Clips", EXT = ".bln1", KEEP_GONE = 50, BIG = 1 << 20;
 const sum = (b) => createHash("sha256").update(b).digest("hex");
 const stamp = (at) => { const d = new Date(at), p = (x) => String(x).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`; };
 // a set's name as a file's, on any system
@@ -28,9 +29,9 @@ export function library(dir) {
   }
   const drop = (file) => fs.rmSync(at(file), { force: true });
   // a file name nobody has there (macOS and Windows: "a" is "A")
-  function free(sub, name) {
+  function free(sub, name, ext = EXT) {
     const taken = new Set(names(sub).map((x) => x.toLowerCase()));
-    for (let k = 1; ; k++) { const t = `${stem(name)}${k > 1 ? ` (${k})` : ""}${EXT}`; if (!taken.has(t.toLowerCase())) return path.join(sub, t); }
+    for (let k = 1; ; k++) { const t = `${stem(name)}${k > 1 ? ` (${k})` : ""}${ext}`; if (!taken.has(t.toLowerCase())) return path.join(sub, t); }
   }
   function index() {
     let text;
@@ -40,14 +41,31 @@ export function library(dir) {
     return { had: [], sets: [] };
   }
   const read = (file) => { try { return fs.statSync(at(file)).size > BIG ? null : new Uint8Array(fs.readFileSync(at(file))); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
-  let now = null;                                  // (library.json as it stands)
+  let now = null, clips = new Map();               // (library.json as it stands; the clips: id -> { file, text, name })
+  const clipText = (c) => JSON.stringify(c, null, 1).replace(/\[\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)\s*\]/g, "[$1, $2, $3]");   // (a note a line)
+  function loadClips(order) {
+    clips = new Map();
+    const at = (id) => { const i = order.indexOf(id); return i < 0 ? -1 : i; }, out = [];
+    for (const file of names(CLIPS).filter((x) => x.toLowerCase().endsWith(".json"))) {
+      const bytes = read(path.join(CLIPS, file));
+      let c;
+      try { c = JSON.parse(Buffer.from(bytes).toString("utf8")); } catch { continue; }   // (not one: left alone)
+      if (!c || typeof c !== "object" || !["drums", "chords", "notes"].includes(c.kind)) continue;
+      const name = path.basename(file, path.extname(file));
+      if (typeof c.id !== "string" || !c.id || clips.has(c.id)) c.id = `f${sum(file + sum(bytes)).slice(0, 12)}`;   // (a copy made by hand)
+      if (typeof c.name !== "string" || stem(c.name) !== name.replace(/ \(\d+\)$/, "")) c.name = name;              // (or renamed)
+      clips.set(c.id, { file, text: Buffer.from(bytes).toString("utf8"), name: c.name });
+      out.push(c);
+    }
+    return out.sort((a, b) => at(a.id) - at(b.id));
+  }
 
   return {
     dir,
     // { sets: [an item (src/studio/model.js's newItem)], found: [{ file, bytes }] (not in library.json), had }
     load() {
       fs.mkdirSync(at(OLD), { recursive: true }); fs.mkdirSync(at(GONE), { recursive: true });
-      const { had, sets } = index(), files = new Map(names().filter((x) => x.toLowerCase().endsWith(EXT)).map((x) => [x, read(x)]).filter(([, b]) => b));
+      const { had, sets, clips: order } = index(), files = new Map(names().filter((x) => x.toLowerCase().endsWith(EXT)).map((x) => [x, read(x)]).filter(([, b]) => b));
       const claimed = new Set(sets.map((s) => s.file)), stray = [...files].filter(([f]) => !claimed.has(f)), out = [], kept = [];
       for (const s of sets) {
         if (!files.has(s.file)) {                  // (renamed by hand: the same bytes elsewhere)
@@ -61,8 +79,26 @@ export function library(dir) {
         kept.push(s);
         out.push({ id: s.id, name: s.name, kind: "set", origin: s.origin, made: s.made, bytes: files.get(s.file), versions: versions.map((x) => ({ at: x.v.at, bytes: x.bytes })) });
       }
-      now = { had, sets: kept };
-      return { sets: out, found: stray.map(([file, bytes]) => ({ file, bytes })), had };
+      now = { had, sets: kept, clips: Array.isArray(order) ? order : [] };
+      return { sets: out, found: stray.map(([file, bytes]) => ({ file, bytes })), had, clips: loadClips(now.clips) };
+    },
+    // every clip there is, in order: those new or changed are written, those not there any more go to Deleted
+    clips(list) {
+      if (!now) throw new Error("the library isn't open");
+      fs.mkdirSync(at(CLIPS), { recursive: true }); fs.mkdirSync(at(GONE), { recursive: true });
+      const next = new Map();
+      for (const c of list) {
+        const id = String(c.id), name = String(c.name), was = clips.get(id), text = clipText(c), file = was && was.name === name ? was.file : path.basename(free(CLIPS, name, ".json"));
+        if (!was || was.text !== text) put(path.join(CLIPS, file), text);
+        if (was && was.file !== file) drop(path.join(CLIPS, was.file));
+        next.set(id, { file, text, name });
+        clips.set(id, next.get(id));
+      }
+      const gone = [...clips].filter(([id]) => !next.has(id));
+      put(INDEX, JSON.stringify(now = { ...now, clips: [...next.keys()] }, null, 1));
+      for (const [, c] of gone) try { fs.renameSync(at(CLIPS, c.file), at(free(GONE, `${stamp(Date.now())} ${c.name}`, ".json"))); } catch (e) { if (e.code !== "ENOENT") throw e; }
+      clips = next;
+      if (gone.length) for (const f of names(GONE).sort().slice(0, -KEEP_GONE)) drop(path.join(GONE, f));
     },
     // put: items new or changed (file: one of those found, that it already is); del: ids; order: every id; had: the ready-made
     // sets put in so far
@@ -94,7 +130,7 @@ export function library(dir) {
         for (const v of s.versions) after.push(() => drop(path.join(OLD, v.file)));
       }
       const place = new Map(order.map((id, i) => [id, i]));
-      const next = { about: "BLN Studio's library: the order of the sets here, and where they came from. The sets are the .bln1 files.", had: had || now.had,
+      const next = { about: "BLN Studio's library: the order of the sets here, and where they came from. The sets are the .bln1 files.", had: had || now.had, clips: now.clips,
         sets: [...sets.values()].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || 0) };
       put(INDEX, JSON.stringify(next, null, 1));
       now = next;

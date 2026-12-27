@@ -22,7 +22,7 @@ export function TopBar() {
       <span className="inline-flex items-center border-r border-rule px-3 font-semibold tabular-nums" title="The open song's tempo">{p ? M.show(M.PAR.TEMPO, p.par[M.PAR.TEMPO]) : "—"}</span>
       <B id="save" disabled={!st.set} title="Save in the library (earlier versions kept)" onClick={save}>Save</B>
       <B id="download" className="w-[38px] px-0" disabled={!st.set} title="Save the set as a .bln1 file" aria-label="Save as a .bln1 file" onClick={download}><Icon d="M6 1v7M3 5l3 3 3-3M1 11h10" /></B>
-      <B id="undo" disabled={!st.past.length} title={st.past.length ? `Undo, in the library and the FM-1's slots: ${st.past[st.past.length - 1].msg}` : "Undo, in the library and the FM-1's slots"} onClick={undo}>Undo</B>
+      <B id="undo" disabled={!st.past.length} title={st.past.length ? `Undo, in the library, the clips and the FM-1's slots: ${st.past[st.past.length - 1].msg}` : "Undo, in the library, the clips and the FM-1's slots"} onClick={undo}>Undo</B>
       {st.dirty && <Cap id="dirty" className="self-center px-2.5 text-accent">not saved</Cap>}
       <span id="msg" role="status" title={text} className={cn("min-w-0 flex-1 self-center truncate px-3 text-[11px] text-muted", err && "text-accent")}>{text}</span>
       {st.update.step === "ready" && <B id="update" className="border-l text-accent" title={`BLN Studio ${st.update.version} is ready. It also installs when you quit`} onClick={() => window.updates.restart()}>Restart to update</B>}

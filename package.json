@@ -34,7 +34,7 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "lint": "eslint .",
-    "test": "npm run lint && npm run build && node --test --test-concurrency=2 'test/*.test.js' 'test/*.app.js'",
+    "test": "npm run lint && npm run build && install-electron && node --test --test-concurrency=2 'test/*.test.js' 'test/*.app.js'",
     "sync": "node scripts/sync-bln1.js",
     "dist": "vite build && electron-builder",
     "dist:mac": "vite build && node scripts/mac.js",

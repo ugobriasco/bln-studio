@@ -10,9 +10,11 @@ export const CR = (k) => PI(`Root ${k + 1}`), CQ = (k) => PI(`Kind ${k + 1}`), C
 const CHANGE_BARS = [2, 4, 8, 16, 32, 64];
 export const changeBars = (p) => CHANGE_BARS[p.par[M.PAR.CHANGE]] || 0;   // (0: Hold)
 
+export const KINDS = ["major", "minor", "sus2", "sus4", "dim", "aug"], TYPES = ["–", "6", "7", "maj7", "9", "11", "add9"];   // (Kind 1 .. 6, Type 0 .. 6)
+export const chordName = ({ r, q, x }) => NOTE[r] + KIND_SUF[q] + TYPE_SUF[x];
 export function slotOf(p, k) {
   const r = p.par[CR(k)], q = p.par[CQ(k)], x = p.par[CX(k)];
-  if (q) return { how: "mine", r, q, x, name: NOTE[r] + KIND_SUF[q] + TYPE_SUF[x] };
+  if (q) return { how: "mine", r, q, x, name: chordName({ r, q, x }) };
   return { how: r ? "walk" : "gap", r, q, x, name: "" };
 }
 // a chord's notes (pitch classes above its root), as amb.c's en_chord_iv builds it

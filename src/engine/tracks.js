@@ -14,6 +14,8 @@ export const SYNTH = TRACKS.findIndex((t) => t.synth);
 export const TRACK_PAGE = { Chord: "Chord", Pings: "Pings", Bass: "Bass", Kick: "Kick", Shaker: "Hats", Open: "Hats", Rim: "Drums", Clap: "Drums", Noise: "Noise", Synth: "Play" };
 // the instrument a track is to the firmware (en_audition's t): 0 chord, 1 pings, 2 bass, 3 + a drum lane, -1 none
 export const instrumentOf = (k) => { const t = TRACKS[k]; return !t ? -1 : t.lane !== undefined ? 3 + t.lane : t.sound <= 2 ? t.sound : -1; };
+// the part of a song a clip goes to there (studio/clips.js's PARTS): the five drums are one; Noise none
+export const partOf = (t) => (t.synth ? "synth" : t.lane !== undefined ? "drums" : ["chord", "pings", "bass"][t.sound] || "");
 export const NOTES_OF = { 0: "Chord", 1: "Pings", 2: "Bass" };
 export const trackOff = (k) => st.mute.has(k) || (st.solo >= 0 && st.solo !== k);
 

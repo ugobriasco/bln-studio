@@ -13,5 +13,6 @@ const answered = async (what, x) => { const { ok, error } = await ipcRenderer.in
 contextBridge.exposeInMainWorld("disk", {
   load: () => answered("library-load"),
   write: (change) => answered("library-write", change),
+  clips: (list) => answered("library-clips", list),
   show: () => ipcRenderer.send("library-show"),
 });
