@@ -50,7 +50,7 @@ there). Without it they print `SKIPPED` and pass, so read the output. Use `amb_h
 BLN-1's sets. On a server run them under `xvfb-run`; as root the harness adds `--no-sandbox`, and so must you:
 `npm run dev -- --no-sandbox`.
 
-## Different from the Web Studio, on purpose
+## Different from the Learn page (bln-1's, the Web Studio before), on purpose
 
 - The app's own dialogs in place of `prompt` and `confirm`. Import takes many files. Ctrl/Cmd+S saves. Esc closes the
   front window wherever the focus is. Closing with unsaved changes asks.
