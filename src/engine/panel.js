@@ -4,7 +4,7 @@
 // at once (sendLive, key). The Play synth has no MIDI controller: its encoders are clicked till the emulator says the value.
 import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
-import { BIT, btn, buttonsNow, emuOn, hearSoon, key, keysNow, playStop, post, press, whenEmu } from "./emulator.js";
+import { BIT, btn, emuOn, fm, hearSoon, key, keysNow, playStop, post, press, sendBtns, whenEmu } from "./emulator.js";
 import { openPiece, save } from "./library.js";
 import { bump, edited, piece, say, sleep, st, whenOpened } from "./state.js";
 import { SYNTH, TRACKS, trackOff } from "./tracks.js";
@@ -23,6 +23,26 @@ export function letGoHeld() {                      // a strip or a step's own kn
 export function showPage(page) { letGoHeld(); st.pn.page = page; emuFollow(); bump(); }
 export const turnPage = (d) => showPage(N.PAGES[(N.PAGES.indexOf(st.pn.page) + d + N.PAGES.length) % N.PAGES.length]);
 export const heldName = () => st.pn.strip || (st.pn.step >= 0 ? `${M.LANES[st.pn.lane]} step ${st.pn.step + 1}` : "");
+
+// what's being used, lit on the panel (Ugo, 2026-12-27: "as visual feedback"): a button by its name, a key 0..26, a knob K0..K7
+// (MASTER, SELECT, PRESETS, ALGORITHM, KNOB 1-4). As long as it's down, and a tap or a click long enough to be seen
+const PRESS_MS = 220, used = new Map();
+let usedT = 0;
+export const inUse = (id) => { const u = used.get(id); return !!u && (u.down || performance.now() < u.until); };
+function usedShow() {
+  bump(); clearTimeout(usedT);
+  const now = performance.now();
+  let next = Infinity;
+  for (const [id, u] of used) if (!u.down) { if (now < u.until) next = Math.min(next, u.until - now); else used.delete(id); }
+  if (next < Infinity) usedT = setTimeout(usedShow, next + 5);
+}
+export function pressed(id, down) {
+  const u = used.get(id);
+  if (!!(u && u.down) === down) return;
+  if (down) used.set(id, { down, until: performance.now() + PRESS_MS }); else u.down = false;
+  usedShow();
+}
+export function flash(id, ms = PRESS_MS) { used.set(id, { down: !!used.get(id)?.down, until: performance.now() + ms }); usedShow(); }
 
 // ---------------------------------------------------------------- the knobs
 // one of studio/panel.js's, made to do what follows its turn; a place to go to ({ go }) and null as they are
@@ -54,6 +74,7 @@ export const octaveOf = () => N.octave(ctx, st.pn.page);
 export function pressOctave(name) {
   const o = octaveOf();
   if (!o) return;
+  flash(name);
   if (o.emu) { if (st.emuOn) press(BIT[name]); else emuOn(); return; }
   const bar = st.bar;
   o.step(name === "OCT-" ? -1 : 1);
@@ -63,12 +84,12 @@ export function pressOctave(name) {
 // ---------------------------------------------------------------- the 12 buttons
 let padT = 0, long = false;
 export function padDown(n) {
-  long = false; clearTimeout(padT);
+  long = false; clearTimeout(padT); pressed(n, true);
   if (n === "REC") btn(BIT.REC, true);
   if (n === "GLO") padT = setTimeout(() => { long = true; save(); }, 500);
   if (n === "EDIT") padT = setTimeout(() => { long = true; if (st.emuOn) press(BIT.EDIT, 650); else emuOn(); }, 500);
 }
-export function padUp(n) { clearTimeout(padT); if (n === "REC") setTimeout(() => btn(BIT.REC, false), 80); }
+export function padUp(n) { clearTimeout(padT); pressed(n, !!(fm.btn >> BIT[n] & 1)); if (n === "REC") setTimeout(() => btn(BIT.REC, false), 80); }
 export function padClick(n, byKeyboard) {
   if (long) { long = false; return; }
   if (n === "PLAY") playStop();
@@ -84,7 +105,7 @@ const bed = { k: -1, at: 0, held: false, t: 0 };   // (the key the pointer holds
 const mark = (k, on) => { if (on) st.pn.down.add(k); else st.pn.down.delete(k); bump(); };
 export function keyDown(k, shift) {
   Object.assign(bed, { k, at: performance.now(), held: false });
-  mark(k, true);
+  mark(k, true); flash(k);
   if (emuKeys()) {
     if (!st.emuOn) { emuOn(); return; }
     const strip = st.pn.strip, isDown = keysNow() >>> k & 1;
@@ -108,6 +129,8 @@ export function keyUp(k, shift, cancelled = false) {
   if (no) say(no, true); else edited();
 }
 
+export const letGoKey = () => { if (bed.k >= 0) keyUp(bed.k, false, true); };   // (the window left with a key held: its release is never told)
+
 // ---------------------------------------------------------------- the emulator's side of it
 export function quick(i, v, k) {                    // a value with a MIDI controller of its own: heard at once, the set follows
   const cc = N.PAR_CC[i], level = TRACKS.some((t) => t.level === i);
@@ -117,17 +140,18 @@ export function sendLive(id) {
   const d = N.LIVE[id];
   if (d.cc) post({ type: "midi", st: 0xb0, d1: d.cc, d2: N.ccOf(d.lo, d.hi, st.pn.v[id]) }); else synthPush();
 }
-// the emulator stands on the Arrangement page (its keys are the desk's), on the Play pages while the panel does
+// the emulator stands on the Arrangement page (its keys are the desk's), on the Play pages while the panel does; with the
+// FM-1 the controls, on the panel's page, whichever: what is pressed and turned there means what it does here
 const SEL_PAGES = N.BUTTONS.SEL.pages;
-const viewed = [];
-export const whenViewed = (f) => { viewed.push(f); };
 let follow = Promise.resolve();
+export const place = { slot: 0, lane: 0 };         // (the emulator's, as last sent or said)
+export function emuPage(page) { st.emuView = page; Object.assign(place, { slot: st.slot, lane: st.pn.lane }); post({ type: "page", v: N.VIEWS.indexOf(page), ...place }); }
 export function emuFollow() {
-  follow = follow.then(async () => {
-    const want = SEL_PAGES.includes(st.pn.page) ? st.pn.page : "Arrangement", tap = async (b) => { btn(b, true); await sleep(70); btn(b, false); await sleep(70); };
+  return follow = follow.then(async () => {
+    const want = fm.on || SEL_PAGES.includes(st.pn.page) ? st.pn.page : "Arrangement", tap = async (b) => { btn(b, true); await sleep(70); btn(b, false); await sleep(70); };
     if (!st.emuOn) return;
     if (st.emuView === want) { await synthMute(); return; }
-    if (st.emuMirror) { post({ type: "view", v: SEL_PAGES.indexOf(want) }); st.emuView = want; await synthMute(); synthPush(); for (const f of viewed) f(); return; }   // (an older one: by its buttons)
+    if (st.emuFollows) { emuPage(want); await synthMute(); synthPush(); return; }   // (an older one: by its buttons)
     if (!st.emuView) await tap(BIT.HOME);           // (from anywhere: HOME leaves the desk, SEL comes back to its first page)
     const n = SEL_PAGES.length, from = SEL_PAGES.indexOf(st.emuView);
     for (let j = st.emuView ? (SEL_PAGES.indexOf(want) - from + n) % n : SEL_PAGES.indexOf(want) + 1; j > 0; j--) await tap(BIT.SEL);
@@ -146,17 +170,19 @@ export const synth = { known: N.liveDefaults(), said: 0, busy: false, muted: fal
 export function synthMuteIs(muted) { synth.muted = muted; if (muted) st.mute.add(SYNTH); else st.mute.delete(SYNTH); bump(); }
 // its M and S: the firmware's own mute, white 2 on the Arrangement page, OCT- and OCT+ together on the Play pages
 async function synthMute() {
-  const both = 1 << BIT["OCT-"] | 1 << BIT["OCT+"], desk = st.emuView === "Arrangement";
+  const both = 1 << BIT["OCT-"] | 1 << BIT["OCT+"], at = st.emuView, away = !!at && !SEL_PAGES.includes(at), desk = away || at === "Arrangement";
   const tap = async () => {
-    if (desk) key(N.WHITE[1], true); else post({ type: "buttons", mask: buttonsNow() | both });
+    if (desk) key(N.WHITE[1], true); else sendBtns(both);
     await sleep(90);
-    if (desk) key(N.WHITE[1], false); else post({ type: "buttons", mask: buttonsNow() });
+    if (desk) key(N.WHITE[1], false); else sendBtns();
     await sleep(200);
   };
-  if (!st.emuOn || keysNow() || trackOff(SYNTH) === synth.muted) return;
+  if (!st.emuOn || keysNow() | fm.keys || trackOff(SYNTH) === synth.muted) return;
   synth.asked = true;
+  if (away) { emuPage("Arrangement"); await sleep(40); }
   await tap();
   if (st.emuOn && trackOff(SYNTH) !== synth.muted && desk) await tap();   // (an older emulator: that key was another's; back as it was)
+  if (away && st.emuOn && st.emuView === "Arrangement") emuPage(st.pn.page);
   synth.asked = false;
 }
 async function synthPush() {

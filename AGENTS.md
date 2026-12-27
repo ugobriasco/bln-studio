@@ -7,7 +7,7 @@ It started as a port of that repo's BLN Web Studio (`web/bln_studio.html`). That
 BLN-1 site: a free demo of the Studio, meant to guide people through the FM-1.
 
 - People: `README.md`. Agents: `docs/agents/studio.md`. Keep them separate: technical detail goes in `docs/agents/`.
-- What the Studio does and why (the layout, the lanes, mirroring, seed vs evolution): bln-1's `docs/agents/studio.md`.
+- What the Studio does and why (the layout, the lanes, dongle mode, seed vs evolution): bln-1's `docs/agents/studio.md`.
 
 ## Rules that bite
 

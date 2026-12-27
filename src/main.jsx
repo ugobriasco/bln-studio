@@ -2,7 +2,8 @@
 import { createRoot } from "react-dom/client";
 import { typeDown, typeUp } from "./engine/instrument.js";
 import { libLoad, openItem, readyLoad, save } from "./engine/library.js";
-import { synth } from "./engine/panel.js";
+import { fm } from "./engine/emulator.js";
+import { letGoKey, synth } from "./engine/panel.js";
 import { mir } from "./engine/remote.js";
 import { say, st } from "./engine/state.js";
 import { closeFront } from "./engine/windows.js";
@@ -16,9 +17,10 @@ document.addEventListener("keydown", (e) => {
   else typeDown(e);
 });
 document.addEventListener("keyup", typeUp);
+window.addEventListener("blur", letGoKey);
 window.addEventListener("beforeunload", (e) => { if (st.dirty) e.preventDefault(); });   // (electron/main.js asks)
 
 createRoot(document.getElementById("root")).render(<App />);
 await Promise.all([libLoad().catch((e) => say("Your library could not be opened: " + e.message, true)), readyLoad()]);
 if (!st.set && (st.lib[0] || st.ready[0])) openItem(st.lib[0] || st.ready[0]);
-window.studio = { st, M, synth, mir };             // (for the tests, and for looking at it in the console)
+window.studio = { st, M, synth, mir, fm };             // (for the tests, and for looking at it in the console)

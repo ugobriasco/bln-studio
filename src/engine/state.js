@@ -30,10 +30,10 @@ export const st = {
   // the step playing; the chord of a Loop sounding
   ph: { step: -1, t: 0 }, sounding: "",
   // the emulator, as it last said
-  emuOn: false, emuStarting: false, playing: false, emuBars: null, emuKeys: 0, emuRec: 0, emuView: "", emuMirror: false, frames: 0,
+  emuOn: false, emuStarting: false, playing: false, emuBars: null, emuKeys: 0, emuRec: 0, btn: 0, emuView: "", emuFollows: false, masked: new Set(), frames: 0,
   // the FM-1: the device, what it holds, Live, the polling
   dev: null, devText: "FM-1 not connected", devTone: "", list: null, work: null, sendSlot: 0, live: false, sent: null, linking: false,
-  devOp: 0, pollP: null, polling: false, remoteOk: null, remoteShown: false, fmStep: 0x80, fmT: 0, fmDown: { btn: 0, keys: 0 },
+  devOp: 0, pollP: null, polling: false, remoteOk: null, remoteShown: false, fmStep: 0x80, fmT: 0,
 };
 export const piece = () => st.set && st.set.pieces[st.piece];
 export const say = (text, err = false) => { st.msg = { text, err }; bump(); };
@@ -47,5 +47,6 @@ export function ask(q) { return new Promise((res) => { st.ask = { ...q, done: (v
 const hearing = { edit: [], open: [] };
 export const whenEdited = (f) => { hearing.edit.push(f); };
 export const whenOpened = (f) => { hearing.open.push(f); };
-export function edited() { st.dirty = true; st.rev++; for (const f of hearing.edit) f(); bump(); }
-export function onOpen() { for (const f of hearing.open) f(); }     // (another set, or another of its songs)
+// (heard: the emulator did it itself, and needs no set sent)
+export function edited(heard = false) { st.dirty = true; st.rev++; for (const f of hearing.edit) f(heard); bump(); }
+export function onOpen(heard = false) { for (const f of hearing.open) f(heard); }     // (another set, or another of its songs)

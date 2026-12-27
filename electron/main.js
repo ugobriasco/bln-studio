@@ -47,6 +47,7 @@ else {
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(() => {                     // (not awaited: Electron is ready only once this module has run)
     protocol.handle("app", serve);
+    session.defaultSession.setSpellCheckerEnabled(false);   // (else it asks Google for a dictionary)
     const midi = (permission) => permission === "midi" || permission === "midiSysex";
     session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(midi(permission)));
     session.defaultSession.setPermissionCheckHandler((_, permission) => midi(permission));

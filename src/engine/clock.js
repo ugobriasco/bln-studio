@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The step playing: the FM-1's (REMOTE and MIRROR tell it), else the emulator's, else, with REC on and nothing playing,
+// The step playing: the FM-1's (REMOTE tells it), else the emulator's, else, with REC on and nothing playing,
 // the Studio's own from the REC press at the song's tempo. And the chord of a Loop that sounds.
 import * as M from "../studio/model.js";
 import { chordShown, soundingChord } from "./chords.js";
