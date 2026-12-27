@@ -164,6 +164,36 @@ ok(M.drumBars(back.pieces[0]) === 1 && M.stepState(back.pieces[0], 0, 0, 0) === 
   ok(fresh.name === "New set" && fresh.pieces.length === 1 && fresh.pieces[0].par[M.PAR.TEMPO] === 130 && fresh.pieces[0].name === "Song 1", "a new set: one song, 130 BPM");
 }
 
+// ---------------------------------------------------------------------------------------------------- the Studio's own, and the check
+{
+  const q = M.openSet(base), rec = { bars: 2, notes: [[0, 4, 60], [0, 4, 67], [30, 4, 72]], sound: { voice: 2, cut: 71 } };
+  M.setRecording(q.pieces[1], rec); q.pieces[1].studio.later = { a: "é" }; q.studio.who = 1;
+  const file = M.saveSet(q), r = M.openSet(file), sent = M.forFm1(q);
+  ok(JSON.stringify(M.recording(r.pieces[1])) === JSON.stringify(rec) && !M.recording(r.pieces[0]), "the synth's recording: saved with its song, and back");
+  ok(r.pieces[1].studio.later.a === "é" && r.studio.who === 1 && r.other.length === 0, "what a later Studio adds is kept");
+  ok(!M.saveSet(M.openSet(base)).join().includes([...new TextEncoder().encode("STUD")].join()), "a song without: the file as before");
+  ok(String(sent) === String(M.forFm1(M.openSet(base))) && M.fingerprint(file) === M.fingerprint(base), "for the FM-1: without it, the same set");
+  ok(M.recording(M.openSet(M.renamed(file, "Mine")).pieces[1]) && !M.recording(M.openSet(M.freshSet(file, "New")).pieces[0]), "renamed or copied: with it; a new set: without");
+  const ev = M.recEvents(rec);
+  ok(ev.some(([s, n]) => s === 2 && n === (72 | 0x80)) && JSON.stringify(M.recNotes(2, ev)) === JSON.stringify(rec.notes), "its notes as BLN-1's loop has them, one held over the end too, and back");
+  ok(JSON.stringify(M.recNotes(1, M.recEvents({ bars: 1, notes: [[0, 16, 50], [3, 1, 50]] }))) !== "[]" && JSON.stringify(M.recNotes(1, M.recEvents({ bars: 1, notes: [[3, 16, 50]] }))) === "[[3,16,50]]", "a note held all round");
+  M.setRecording(q.pieces[2], { bars: 3, notes: [[99, 1, 1]] });
+  ok(M.recording(q.pieces[2]) === null, "one that can't be played: none");
+
+  const big = M.openSet(base); M.setRecording(big.pieces[0], { bars: 4, notes: Array.from({ length: 2000 }, (_, i) => [i % 64, 1, i % 128]) });
+  ok(M.saveSet(big).length > M.FRAME && M.checkSet(M.saveSet(big), M.FORMAT).wrong.length === 0, "bigger than the FM-1 stores on the disk only: fine");
+
+  const c = M.checkSet(file, M.FORMAT), clean = M.checkSet(base, M.FORMAT), hurt = base.slice(); hurt[700] ^= 1;
+  ok(!clean.wrong.length && !clean.left.length && String(clean.bytes) === String(sent), "the check: a set that is fine");
+  ok(!c.wrong.length && c.left.length === 2 && /its synth recording \(3 notes\)/.test(c.left[0]) && /later/.test(c.left[1]) && String(c.bytes) === String(sent), "what the FM-1 won't have is said, and not sent");
+  ok(M.checkSet(hurt, M.FORMAT).wrong.length === 1, "a damaged file: wrong");
+  ok(M.checkSet(base, M.FORMAT, () => -5).wrong.length === 1, "one BLN-1 refuses: wrong");
+  const far = M.openSet(base); far.pieces[0].par[M.PAR.TEMPO] = 9000;
+  ok(/1 value past/.test(M.checkSet(M.saveSet(far), M.FORMAT).left[0]), "a value past its range: said");
+  const long = M.openSet(base); long.other.push({ id: "XXXX", data: new Uint8Array(17000) });
+  ok(/Too big/.test(M.checkSet(M.saveSet(long), M.FORMAT).wrong[0]), "too big for the FM-1: wrong");
+}
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("studio: all ok");
 fs.rmSync(tmp, { recursive: true, force: true });

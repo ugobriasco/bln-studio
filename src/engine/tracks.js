@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The tracks of a piece, as lanes: sound = its sound in M.SOUNDS (the window it opens), level = its level's value,
-// lane = a drum lane (M.LANES). The Play synth (synth) is played, not written: nothing of it is in the set, its mute and
-// level are the emulator's.
+// lane = a drum lane (M.LANES). The Play synth (synth) is played, not written: its recording is the
+// Studio's own (synth.js), its mute and level the emulator's.
 import * as M from "../studio/model.js";
 import { piece, st, whenEdited, whenOpened } from "./state.js";
 

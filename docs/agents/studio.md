@@ -69,6 +69,21 @@ and Clear, or Connect. Loading a set is left to the FM-1's Set page.
   emptied slot by DELETE (a GLO each). It reads the slots it is about to change first, and stops if they changed meanwhile.
 - `src/engine/drag.js` is pointer events, not HTML5 drag and drop: `data-drop` says what a place takes. `side.js` is the layout.
 
+- Before anything is written, `check.js` checks every set to be sent (Ugo, 2026-12-27: "Important is that we do a consistency
+  check of a given session before syncing to fm1"): `M.checkSet` (it opens, fits, reads back the same, values in range, what is
+  lost), then a second, silent `amb.wasm` loads it, so the firmware itself answers. One wrong set stops the whole Sync; what
+  the FM-1 won't have is listed and asked. A new key in the Studio's own part (below) needs its line in `checkSet`.
+
+## What only the Studio keeps
+
+Ugo, 2026-12-27: "Studio should save songs only in the local machine. Porting sets into fm-1 will be handled afterwards".
+
+- A `.bln1` has one more chunk, `STUD`, JSON: `{ v: 1, songs: [{ .. }] }`, a song's as `piece.studio` (`model.js`). BLN-1 and older
+  Studios skip or keep a chunk they don't know, so the files stay `.bln1`. Unknown keys are kept.
+- `M.saveSet` writes it (the disk, no size limit), `M.forFm1` doesn't (the FM-1, the emulator, at most a frame). `fingerprint` ignores it.
+- `synth`: the Play synth's recording and its sound. Made in the emulator: `synth.js` takes it from the worklet's `syn` and puts a
+  song's own in (`synput`) as the emulator goes to that song. bln-1's `docs/agents/play-synth.md` has the other side. At most 48 notes play.
+
 ## Sync
 
     npm run sync -- ../bln-1

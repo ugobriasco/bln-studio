@@ -138,6 +138,7 @@ export function quick(i, v, k) {                    // a value with a MIDI contr
 }
 export function sendLive(id) {
   const d = N.LIVE[id];
+  if (!st.emuOn && !d.cc && M.recording(piece())) { const r = M.recording(piece()); M.setRecording(piece(), { ...(id === "loop" ? { bars: 1 << st.pn.v.loop } : {}), sound: { ...r.sound, [id]: st.pn.v[id] } }); edited(true); }   // (off: synth.js isn't told)
   if (d.cc) post({ type: "midi", st: 0xb0, d1: d.cc, d2: N.ccOf(d.lo, d.hi, st.pn.v[id]) }); else synthPush();
 }
 // the emulator stands on the Arrangement page (its keys are the desk's), on the Play pages while the panel does; with the

@@ -23,7 +23,7 @@ export const st = {
   // the row chosen in the sidebar ({ at: "lib", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
   sel: null, past: [],
   // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)
-  track: 0, bar: 0, page: { bass: 0, noise: 0, chord: 0 }, mute: new Set(), solo: -1, wrote: 0,
+  track: 0, bar: 0, page: { bass: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,
   // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
   sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,
   // the windows: open, where, which on top; the sound-keys window's key; the sidebars folded

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { chordChoices, chordPage, chordShown, soundingChord } from "../engine/chords.js";
 import { openInst, pickTrack } from "../engine/lanes.js";
 import { bassCells, clickBass, clickStrike, homeBars, isWritten, noiseCells, notesOf, putNotes, strikeCells, writeHome } from "../engine/notes.js";
+import { dropRecording } from "../engine/synth.js";
 import { sendLive, showPage, toggleMute, toggleSolo } from "../engine/panel.js";
 import { bump, edited, piece, st, useStudio } from "../engine/state.js";
 import { ivName, TRACKS, trackOff } from "../engine/tracks.js";
@@ -81,8 +82,18 @@ function NoteBars({ p, tr }) {
 }
 
 const Says = ({ hush, className, ...p }) => <button type="button" className={cn("size-full pl-1 text-left font-display text-[13px] text-muted", hush && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100", className)} {...p} />;
+// the synth's recording: a bar of it, each note as high as it sounds. Kept with the song, on this computer only
+function Recording({ r, k }) {
+  const bar = Math.min(st.page.synth, r.bars - 1), len = r.bars * 16, all = r.notes.map((n) => n[2]), lo = Math.min(...all), span = Math.max(1, Math.max(...all) - lo);
+  const shown = r.notes.flatMap(([s, l, n]) => { const from = s - bar * 16; return [from, from - len].map((a) => [Math.max(0, a), Math.min(16, a + l), n]); }).filter(([a, b]) => b > a);
+  return (
+    <button type="button" id="synth-rec" title={`Recorded: ${all.length} note${all.length > 1 ? "s" : ""}, ${r.bars} bar${r.bars > 1 ? "s" : ""}. Kept with the song on this computer, not on the FM-1`} onClick={() => pickTrack(k)} className="relative h-full min-w-0 flex-1">
+      {shown.map(([a, b, n], i) => <span key={i} data-note={n} className="absolute h-1 rounded-sm bg-accent" style={{ left: `${a / 16 * 100}%`, width: `calc(${(b - a) / 16 * 100}% - 2px)`, bottom: `calc(4px + (100% - 12px) * ${(n - lo) / span})` }} />)}
+    </button>
+  );
+}
 function Lane({ p, t, k }) {
-  if (t.synth) return <Says title="The Play synth: its page and keys, below" onClick={() => pickTrack(k)}>Played by hand on the keys below. Not saved in the set</Says>;
+  if (t.synth) { const r = M.recording(p); return r ? <Recording r={r} k={k} /> : <Says title="The Play synth: its page and keys, below" onClick={() => pickTrack(k)}>Played by hand on the keys below. REC there keeps it with the song</Says>; }
   if (t.lane !== undefined) return M.drumBars(p) ? <DrumSteps p={p} t={t} />
     : <Says hush={t.lane > 0} title="Write the drums yourself: 1 bar from a plain pattern" onClick={() => { M.setDrumBars(p, 1); edited(); }}>{t.lane ? "Click to write them" : "BLN-1 plays the drums. Click to write them"}</Says>;
   if (t.sound === 0) return <ChordSteps p={p} />;
@@ -103,6 +114,7 @@ function Tools({ p, t, k, shy }) {
       <button type="button" aria-pressed={st.solo === k} aria-label={`Solo ${t.name}`} title="Solo (only in the app, not saved)" onClick={() => toggleSolo(k)} className={cn(ms, "aria-pressed:text-good", hide)}>S</button>
       {level ? <><input type="range" aria-label={`${t.name} level`} title="Level" min={level.lo} max={level.hi} value={level.v} onChange={(e) => level.set(+e.target.value)} className={cn("min-w-0 flex-1 accent-muted", hide)} />
         <output className={cn("w-6 text-right text-[11px] text-muted", hide)}>{level.text}</output></> : <span className="flex-1" />}
+      {t.synth && M.recording(p) && <button type="button" title="Delete the recording" aria-label="Delete the synth's recording" onClick={() => dropRecording(p)} className={cn(ms, hide)}>✕</button>}
       {!t.synth && <button type="button" data-open="" title={`Open ${t.name}'s window: its notes, keys and REC`} aria-label={`Open ${t.name}'s window`} onClick={() => openInst(k)} className={cn(ms, hide)}>⤢</button>}
     </div>
   );
@@ -120,7 +132,7 @@ function Track({ p, t, k }) {
       className={cn("group relative grid max-h-12 min-h-[30px] flex-1 items-center rounded-md", COLUMNS, sel && "bg-[#1f1f1e]")}>
       <div className="flex h-full min-w-0 items-center overflow-hidden pl-3">
         <button type="button" title={`${t.name}, ${soundName(p, t)}: its knobs, below; twice: its window`} onClick={name} className={cn("h-full text-left font-display text-[15px] font-medium", trackOff(k) && "opacity-35")}>{t.name}</button>
-        <span className={cn("ml-1 truncate", !sel && "opacity-0 group-hover:opacity-100")}>{t.sound === 0 && t.lane === undefined ? <ChordPager p={p} /> : t.sound === 2 ? <BarPager of="bass" bars={homeBars(p, "bass")} /> : t.sound === 5 ? <BarPager of="noise" bars={2} /> : null}</span>
+        <span className={cn("ml-1 truncate", !sel && "opacity-0 group-hover:opacity-100")}>{t.sound === 0 && t.lane === undefined ? <ChordPager p={p} /> : t.sound === 2 ? <BarPager of="bass" bars={homeBars(p, "bass")} /> : t.sound === 5 ? <BarPager of="noise" bars={2} /> : t.synth && M.recording(p) ? <BarPager of="synth" bars={M.recording(p).bars} /> : null}</span>
       </div>
       <div className={cn("flex h-full min-w-0 items-center", trackOff(k) && "opacity-35")}><Lane p={p} t={t} k={k} /></div>
       <Tools p={p} t={t} k={k} shy={!sel} />

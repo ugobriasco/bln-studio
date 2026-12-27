@@ -4,6 +4,7 @@
 import { bundle } from "../bln1/bln1container.js";
 import { DELETE, findDevice, S_YES, SET, SetError, STATE_TEXT, WORK } from "../bln1/bln1sets.js";
 import * as M from "../studio/model.js";
+import { checkSets } from "./check.js";
 import { formatThere, NSLOTS, plugged, same, slots, thereNow, unplugged, waiting } from "./slots.js";
 import { ask, bump, piece, say, st, whenEdited, whenOpened } from "./state.js";
 
@@ -72,12 +73,11 @@ export async function sync() {
   st.asking = { title: "Syncing…", about: "" }; bump();
   try {
     if (put.length && !M.canWrite(Math.min(f, M.FORMAT))) throw new SetError("refused", `This FM-1's BLN-1 is too old for BLN Studio (format ${f}): update it first.`);
-    const lost = [], sets = put.map(({ i, to }) => {
-      let bytes = to.bytes;
-      try { const set = M.openSet(bytes); lost.push(...M.losses(set, formatThere())); bytes = M.saveSet(set, formatThere()); } catch (e) { if (e.code !== "format" && e.code !== "recipe") throw e; }   // (one of its own that this app can't open: as it is)
-      return { i, to, bytes };
-    });
-    if (lost.length && !await ask({ text: `This FM-1 runs an older BLN-1. Sent as it reads sets:\n${lost.join("\n")}\nSync anyway?`, ok: "Sync" })) { say("Not synced."); return; }
+    // checked first, all of them: one that is wrong and nothing is written; what the FM-1 won't have is said, and asked
+    const { sets, wrong, left } = await checkSets(put, formatThere(), f);
+    if (wrong.length) { say("Not synced: a set didn't pass the check. Nothing was written."); await ask({ text: `Not synced, nothing written. These didn't pass the check:\n\n${wrong.join("\n")}` }); return; }
+    if (st.dirty && put.some((x) => x.to.from === st.item.id)) left.push(`${st.item.name}, changes you haven't saved`);
+    if (left.length && !await ask({ text: `Checked: ${sets.length === 1 ? "the set fits" : `all ${sets.length} sets fit`} the FM-1.\nIt won't have:\n\n${left.join("\n")}`, ok: "Sync" })) { say("Not synced."); return; }
     await exclusive(async () => {
       // stored or deleted on the FM-1 itself since it was read: shown first, not written over
       const there = await list(), touched = [];

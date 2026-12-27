@@ -47,6 +47,8 @@ Connect it by USB, then press **Connect** in the sidebar. Its 8 sets show under 
 - Drag a set from the library onto a slot, from slot to slot, or from a slot into the library. Double-click one to rename it.
 - What you change is orange and waits. **Sync** puts it on the FM-1, which asks first: press GLO there for yes. A set you
   have changed and saved in the library since is brought up to date too.
+- Every set is checked first. If one is damaged or doesn't fit, nothing is written. What the FM-1 can't hold is listed
+  before you go on.
 - **Clear** empties the slot you clicked, or all 8, at the next Sync. **Undo** is in the bar.
 - To load one of its sets, use the FM-1's own Set page.
 
@@ -71,6 +73,8 @@ In the folder `BLN Studio` inside your computer's Music folder: one `.bln1` file
 app: Settings > **Library folder**. Copy the folder to back everything up. A `.bln1` file you put in it is in the library the
 next time you open the app. The last 20 versions of each set are in `Earlier versions`, and the sets you deleted in `Deleted`
 (the last 50).
+
+A synth recording (REC on a Play page) is kept with its song here. The FM-1 can't store one yet.
 
 Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
 
