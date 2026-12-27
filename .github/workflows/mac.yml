@@ -1,0 +1,63 @@
+# The Mac app. A tag v1.2.3 on main: a release with the .dmg. A push to main: 1.2.3-<hash>, which the apps installed update to.
+# Published to a public repository, as this one is private (docs/agents/releases.md).
+# Mac minutes cost ten times Linux ones: a pull request builds only when it touches how the app is built or updated.
+name: Mac app
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+    paths: [".github/workflows/mac.yml", "electron/**", "scripts/mac.js", "scripts/version.js", "test/update.mac.js", "package.json"]
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    if: github.event_name != 'pull_request'          # (there, test.yml runs by itself)
+    uses: ./.github/workflows/test.yml
+  mac:
+    needs: test
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      RELEASES: ugobriasco/bln-studio-releases
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }   # (all of it: the version counts the commits)
+      - name: A release is a commit of main
+        if: github.ref_type == 'tag'
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - id: build
+        run: npm run dist:mac
+      - name: An older app updates itself to this one
+        if: github.ref != 'refs/heads/main'
+        run: npm run test:mac
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAG: ${{ steps.build.outputs.tag }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::The secret RELEASES_TOKEN is missing: see docs/agents/releases.md"; exit 1; fi
+          cd release
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$TAG" -R "$RELEASES" --title "BLN Studio $VERSION" --latest \
+              --notes "Mac with an Apple chip: the arm64 .dmg. Mac with an Intel chip: x64. An app already installed updates itself." \
+              *.dmg *.zip latest.json
+            exit
+          fi
+          gh release view "$TAG" -R "$RELEASES" > /dev/null 2>&1 ||
+            gh release create "$TAG" -R "$RELEASES" --prerelease --title "Newest build" --notes "-"
+          old=$(gh release view "$TAG" -R "$RELEASES" --json assets --jq '.assets[].name | select(endswith(".zip"))')
+          gh release upload "$TAG" -R "$RELEASES" --clobber *.zip
+          gh release upload "$TAG" -R "$RELEASES" --clobber latest.json      # (last: from here the apps see it)
+          gh release edit "$TAG" -R "$RELEASES" --prerelease --title "Newest build: v$VERSION" \
+            --notes "What installed apps update to. To install BLN Studio, take the .dmg of the latest release."
+          for f in $old; do [ -e "$f" ] || gh release delete-asset "$TAG" "$f" -R "$RELEASES" --yes; done

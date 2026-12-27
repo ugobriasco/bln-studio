@@ -1,7 +1,7 @@
 {
   "name": "bln-studio",
   "productName": "BLN Studio",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Design sets for BLN-1, hear them, and play them on the FM-1. A desktop app.",
   "license": "GPL-3.0-only",
   "author": "Ugo Briasco",
@@ -9,6 +9,7 @@
   "private": true,
   "type": "module",
   "main": "electron/main.js",
+  "updates": "https://github.com/ugobriasco/bln-studio-releases/releases/",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@fontsource/barlow-semi-condensed": "^6.0.1",
@@ -35,7 +36,9 @@
     "lint": "eslint .",
     "test": "npm run lint && npm run build && node --test --test-concurrency=2 'test/*.test.js' 'test/*.app.js'",
     "sync": "node scripts/sync-bln1.js",
-    "dist": "vite build && electron-builder"
+    "dist": "vite build && electron-builder",
+    "dist:mac": "vite build && node scripts/mac.js",
+    "test:mac": "node test/update.mac.js"
   },
   "engines": {
     "node": ">=22"
@@ -71,6 +74,7 @@
       ],
       "category": "AudioVideo",
       "executableName": "bln-studio"
-    }
+    },
+    "artifactName": "BLN-Studio-${version}-${arch}.${ext}"
   }
 }

@@ -23,6 +23,7 @@ export function TopBar() {
       <B id="download" className="w-[38px] px-0" disabled={!st.set} title="Save the set as a .bln1 file" aria-label="Save as a .bln1 file" onClick={download}><Icon d="M6 1v7M3 5l3 3 3-3M1 11h10" /></B>
       {st.dirty && <Cap id="dirty" className="self-center px-2.5 text-accent">not saved</Cap>}
       <span id="msg" role="status" title={text} className={cn("min-w-0 flex-1 self-center truncate px-3 text-[11px] text-muted", err && "text-accent")}>{text}</span>
+      {st.update.step === "ready" && <B id="update" className="border-l text-accent" title={`BLN Studio ${st.update.version} is ready. It also installs when you quit`} onClick={() => window.updates.restart()}>Restart to update</B>}
       <span className="inline-flex items-center gap-[7px] border-l border-rule px-3.5 text-[11px] whitespace-nowrap">
         <span className={cn("size-[9px] bg-[#5a5a57]", st.devTone === "ok" && "bg-good", st.devTone === "warn" && "bg-accent")} /><span id="dev-text">{st.devText}</span></span>
     </header>

@@ -16,6 +16,7 @@ export const bump = all.bump, useStudio = all.use, stepMoved = step.bump;
 export function useStep() { step.use(); return st.ph.step; }
 
 export const st = {
+  update: { step: "", version: "", error: "" },       // (the app's own: electron/update.js)
   msg: { text: "", err: false }, ask: null, readyFailed: false,
   // what's open: the library's item, the set, its piece; rev counts the edits
   item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], ready: [],
