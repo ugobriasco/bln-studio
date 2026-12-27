@@ -7,6 +7,10 @@ if (!need(HOST, "host/build_host.sh in bln-1")) process.exit(0);
 await run("instrument", { fm1: "wait 900\n" }, async ({ page, js, is, link, shot }) => {
   await page.click("#dev-connect");
   await is(`!document.getElementById("live").disabled`, "Connect: the FM-1 answers", 15000);
+  // (the FM-1 as itself, not the app's controls, which stopped it: dongle.app.js has those)
+  await is("studio.fm.on && studio.mir.last", "it controls the app", 20000);
+  await page.click("#pn-remote"); await is("!studio.fm.on", "switched off: it is itself again");
+  await sleep(300); await link.cmd("tap PLAY"); await link.cmd("wait 200");
   const bass = () => js(`Array.from({ length: 16 }, (_, s) => studio.M.noteStep(studio.st.set.pieces[studio.st.piece], "Bass", s))`);
   check((await bass()).every((b) => !b), "the bass: no written notes to start with");
   await page.hover("[data-track=Bass]"); await page.click("[data-track=Bass] [data-open]");

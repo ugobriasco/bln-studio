@@ -3,8 +3,8 @@
 Design sets for [BLN-1](https://github.com/ugobriasco/bln-1), hear them, and play them on the M-VAVE FM-1. A desktop
 app for macOS, Windows and Linux.
 
-It is the BLN Web Studio as an app: the same grid, the same panel, the same windows. BLN-1 itself runs inside it, so you
-hear a set without an FM-1, and it works offline.
+BLN-1 itself runs inside it, so you hear a set without an FM-1, and it works offline. The Web Studio on BLN-1's site is a
+free demo of it.
 
 ## Run it
 
@@ -30,9 +30,11 @@ computer.
 Connect it by USB, then press **Connect** in the sidebar. From there you can send the open set to it and load, read or
 delete the sets on it.
 
-- **Live**: what you change in the app changes on the FM-1 as it plays.
-- **Mirror FM-1** (over the panel, on by default): what you press, turn and play on the FM-1 happens in the app too.
-  It needs firmware newer than BLN-1 0.1.1.
+- **FM-1 controls Studio** (over the panel, on by default): the FM-1 goes silent, and its buttons, knobs and keys control
+  the app. Its own songs stay as they are. It needs firmware newer than BLN-1 0.1.1.
+- **Live**: the other way round. The FM-1 plays, and what you change in the app changes on it.
+
+One of the two is on at a time. With both off, the FM-1 is itself again.
 
 ## Your sets from the Web Studio
 

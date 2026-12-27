@@ -8,8 +8,8 @@ import { ask, bump, piece, say, st, whenEdited, whenOpened } from "./state.js";
 
 const connected = [];
 export const whenConnected = (f) => { connected.push(f); };
-// HELLO's byte 15: 2 takes Live (PARAM), 8 tells what's done on it (MIRROR)
-export const takesLive = () => !!(st.dev && st.dev.info.extras & 2), mirrors = () => !!(st.dev && st.dev.info.extras & 8);
+// HELLO's byte 15: 2 takes Live (PARAM), 16 can be the controls here, and nothing else meanwhile (DONGLE)
+export const takesLive = () => !!(st.dev && st.dev.info.extras & 2), dongles = () => !!(st.dev && st.dev.info.extras & 16);
 
 export async function connect() {
   if (!navigator.requestMIDIAccess) { say("MIDI isn't available here.", true); return; }
@@ -124,6 +124,7 @@ async function linkLoop() {
 }
 export function toggleLive() {
   st.live = !st.live; st.sent = null;
+  if (st.live && st.pn.remote && dongles()) st.pn.remote = false;   // (Live: the FM-1 plays; else it only controls)
   say(st.live ? "Live: the FM-1's song playing now follows this one." : "Live off: the FM-1 keeps what it has.");
   liveSoon();
 }

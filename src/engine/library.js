@@ -87,8 +87,8 @@ export function renamePiece(k, text) {
   const p = st.set.pieces[k];
   if (text.trim() !== p.name) { p.name = M.fitName(text); edited(); }
 }
-export function openPiece(k) {
+export function openPiece(k, heard = false) {           // (heard: the emulator is on it already)
   if (st.piece === k || !st.set.pieces[k]) return;
   st.piece = k; st.pn.step = -1; st.recHeld = {};
-  onOpen(); bump();
+  onOpen(heard); bump();
 }

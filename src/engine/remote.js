@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The FM-1's own controls, asked for every 40 ms while it's connected:
-//  - REMOTE (setwire.c): with an instrument's or the sound-keys window open, its KNOB 1-4 turn that window's four knobs and
-//    its keys play the instrument. An older BLN-1 (0.1.0) refuses it: off till the next Connect;
-//  - MIRROR (Ugo, 2026-12-27: "all knobs and keys, so that the actions on the fm1 are mirrored in studio"): what's done on it
-//    is done here too: its page, the slot, lane, bar and step it is on, every value turned (as it stands there), the song,
-//    PLAY, REC, OCT, saving, and its keys. The state is absolute, so nothing drifts; what differed before stays till it's
-//    touched. The emulator, when on, gets the mutes, solos, moves and effects as a state, and the keys that start something
-//    as presses (N.DESK_RAW, the Play pages' keys).
+//  - DONGLE (setwire.c; Ugo, 2026-12-27: "in dongle mode the device shall not play its own music or change its state at all ...
+//    it needs to control studio only"): the FM-1 is stopped, silent and does nothing of its own; it says what's pressed, held
+//    and turned. That goes to BLN-1 here (the emulator, the same firmware, so every press, hold and turn means what it does on
+//    an FM-1), and what it did comes back with each frame (N.readMirror) and is done in the set and on the panel. The FM-1
+//    shows its splash screen, its lights are the emulator's (N.dongleAsk);
+//  - REMOTE, with an older BLN-1 or with that switched off: with an instrument's or the sound-keys window open, KNOB 1-4 turn
+//    that window's four knobs and the keys play the instrument. A BLN-1 that refuses it (0.1.0): off till the next Connect.
 import { SetError } from "../bln1/bln1sets.js";
-import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
-import { BIT, btn, dontPlay, key, playStop, post, press, whenEmu } from "./emulator.js";
-import { mirrors, request, whenConnected } from "./device.js";
+import { BIT, emuOn, fm, hearSoon, playPressed, post, sendBtns, sendKeys, waitForPlay, whenEmu } from "./emulator.js";
+import { dongles, request, toggleLive, whenConnected } from "./device.js";
 import { instKnobs, play } from "./instrument.js";
 import { nudge, sirenKnobs } from "./knob.js";
 import { openPiece, save } from "./library.js";
-import { ctx, fourKnobs, quick, sendLive, setMaster, showPage, synth, synthMuteIs, whenViewed } from "./panel.js";
+import { ctx, emuFollow, emuPage, flash, fourKnobs, place, pressed, setMaster, showPage, synth, synthMuteIs } from "./panel.js";
 import { bump, edited, say, sleep, st } from "./state.js";
 import { fitBar, instrumentOf } from "./tracks.js";
 
-const REMOTE = 0x40, MIRROR = 0x42;
+const REMOTE = 0x40, DONGLE = 0x42;
 function remoteKnobs() {                           // the four the FM-1's KNOB 1-4 turn (null: they turn BLN-1's)
   if (st.open.inst) return instKnobs().map((x) => x.knob);
   if (st.open.keys && st.set && st.set.glob) return sirenKnobs(st.key);
-  return st.pn.remote && st.set && !mirrors() ? fourKnobs().map((k) => (k && !k.go ? k : null)) : null;   // (an older BLN-1: KNOB 1-4 alone)
+  return st.pn.remote && st.set && !dongles() ? fourKnobs().map((k) => (k && !k.go ? k : null)) : null;   // (an older BLN-1: KNOB 1-4 alone)
 }
 function shown(on) { if (on !== st.remoteShown) { st.remoteShown = on; bump(); } }
 
@@ -36,9 +35,9 @@ async function askRemote(knobs, ins) {
   if (a.body.length > 5 + 2 * n) { st.fmStep = a.body[5 + 2 * n]; st.fmT = performance.now(); }
   for (let i = 0; i < n && ins; i++) { const kb = a.body[5 + 2 * i]; play((kb & 0x7f) - 12, !!(kb & 0x80), a.body[6 + 2 * i]); }
 }
-async function askMirror(on) {
-  const a = await request(MIRROR, [on ? 1 : 0]), m = on && a.cmd === MIRROR ? N.readMirror(a.body) : null;
-  if (m) mirrorApply(m);
+async function askDongle(on) {
+  const a = await request(DONGLE, on ? N.dongleAsk(st.btn, st.emuKeys) : [0]), d = on && a.cmd === DONGLE ? N.readDongle(a.body) : null;
+  if (d) dg.run = dg.run.then(() => dongleDo(d)).catch((e) => console.error(e));
 }
 export async function remoteLoop() {
   if (st.polling) return;
@@ -46,117 +45,128 @@ export async function remoteLoop() {
   try {
     let was = false, wasFull = false;              // (asked before: told once that it's over)
     for (;;) {
-      const knobs = st.dev && st.remoteOk !== false ? remoteKnobs() : null, full = mirrors() && st.pn.remote && !!st.set;
+      const full = dongles() && st.pn.remote && !!st.set, knobs = !full && st.dev && st.remoteOk !== false ? remoteKnobs() : null;
+      if (full && !wasFull) dongleStart();
       if (!knobs && !was && !full && !wasFull) break;
       if (!st.devOp) {
         const ins = knobs && st.open.inst ? instrumentOf(st.track) + 1 : 0;   // (the window's instrument: the FM-1's keys play it)
         st.pollP = Promise.resolve(st.pollP).then(async () => {
           if (knobs || was) await askRemote(knobs, ins);
-          if (full || wasFull) await askMirror(full);
+          if (full || wasFull) await askDongle(full);
         }).catch((e) => { if (!(e instanceof SetError)) console.error(e); });
         await st.pollP;
         was = !!knobs; wasFull = full;
-        if (!full) mirrorEnd();
-        shown(was && !!st.remoteOk);
+        if (!full) dongleEnd();
+        shown(full || (was && !!st.remoteOk));
         if (!knobs && !full) break;
       }
       await sleep(40);
     }
-  } finally { st.polling = false; shown(false); mirrorEnd(); }
+  } finally { st.polling = false; shown(false); dongleEnd(); }
 }
 whenConnected(remoteLoop);
-export function toggleMirror() { st.pn.remote = !st.pn.remote; bump(); remoteLoop(); }
+export function toggleRemote() {
+  st.pn.remote = !st.pn.remote;
+  bump(); remoteLoop();
+}
 
-// ---------------------------------------------------------------- the mirror
-export const mir = { last: null, place: "", master: -1, sent: "", held: new Set(), at: {}, down: {} };
-function mirrorEnd() {
-  if (!mir.last) return;
-  mir.last = null; mir.place = ""; mir.master = -1; mir.sent = "";
-  for (const k of [...mir.held]) mirrorKey(k, false);
-  btn(BIT.REC, false);
-  st.fmDown = { btn: 0, keys: 0 };
-  bump();
+// ---------------------------------------------------------------- the FM-1 as the controls
+const dg = { at: {}, run: Promise.resolve(), master: -1, told: 0 };
+export const mir = { last: null, place: "", held: false };   // (what the emulator last said of itself; held: a strip or a step's knobs opened by the FM-1's key)
+async function dongleStart() {
+  if (fm.on) return;
+  Object.assign(fm, { on: true, btn: 0, keys: 0 }); Object.assign(dg, { at: {}, master: -1 });
+  Object.assign(mir, { last: null, place: "", held: false });
+  if (st.live) toggleLive();   // (Live makes the FM-1 the sound: the one or the other)
+  say("The FM-1 controls the Studio now. Its own songs wait, as they are.");
+  const cold = !st.emuOn;
+  await emuOn();
+  if (!fm.on) return;
+  if (!st.emuOn) { st.pn.remote = false; bump(); return; }
+  if (cold) waitForPlay();
+  await emuFollow();
+  if (fm.on) post({ type: "follow", on: true });
 }
-function mirrorKey(k, down) {                      // a key to the emulator, down 80 ms at least (a press shorter than it looks)
-  clearTimeout(mir.at[k]?.t);
-  if (down) { mir.held.add(k); mir.at[k] = { from: performance.now() }; key(k, true); return; }
-  mir.held.delete(k);
-  mir.at[k] = { ...mir.at[k], t: setTimeout(() => key(k, false), Math.max(0, 80 - (performance.now() - (mir.at[k]?.from ?? 0)))) };
+function dongleEnd() {
+  if (!fm.on) return;
+  Object.assign(fm, { on: false, btn: 0, keys: 0 });
+  sendBtns(); sendKeys(); post({ type: "follow", on: false });
+  mir.last = null; downShow(); emuFollow();
 }
-function mirrorEmu() {                             // the mutes, solos, moves, effects, dub hold, Lock and octave
-  const m = mir.last;
-  if (!m || !st.emuOn || !st.emuMirror || !st.set) return;
-  const s = { type: "mirror", mutes: m.mutes, solo: m.solo, moves: m.moves, pfx: m.pfx, flags: m.flags, oct: m.oct, drop: (st.set.glob ? st.set.glob.values : 0) >> 2 & 3 }, is = JSON.stringify(s);
-  if (is === mir.sent) return;
-  mir.sent = is; post(s);
-  if (m.synthMuted !== synth.muted) synthMuteIs(m.synthMuted);
+whenEmu("off", () => { mir.last = null; if (dongles() && st.pn.remote) st.pn.remote = false; });   // (nothing here for the FM-1 to control)
+function downShow() {                              // what's down on the FM-1, lit here
+  for (const [n, b] of Object.entries(BIT)) pressed(n, !!(fm.btn >> b & 1));
+  for (let k = 0; k < 27; k++) pressed(k, !!(fm.keys >>> k & 1));
 }
-whenViewed(() => { mir.sent = ""; mirrorEmu(); });
-whenEmu("ready", mirrorEmu);
-whenEmu("off", () => { mir.sent = ""; mir.held.clear(); mir.at = {}; });
-async function combo(bits, ms) {                   // buttons held together, the last pressed last
-  if (!st.emuOn) return;
-  for (const b of bits) { btn(b, true); await sleep(50); }
-  await sleep(ms);
-  for (const b of [...bits].reverse()) btn(b, false);
+async function dongleDo(d) {                       // what was done on the FM-1 since the last answer, in its order
+  if (fm.on && st.emuFollows && !fm.keys && (d.events.length || d.enc.some(Boolean)) && (place.slot !== st.slot || place.lane !== st.pn.lane)) emuPage(st.pn.page);   // (the slot or the lane chosen here meanwhile)
+  for (const e of d.events) {
+    if (!fm.on) return;
+    const id = e.btn ?? e.key, wait = 40 - (performance.now() - (dg.at[id] ?? -1e9));
+    if (wait > 0) await sleep(wait);               // (a press quicker than the emulator looks)
+    dg.at[id] = performance.now();
+    if (e.btn) {
+      const bit = 1 << BIT[e.btn];
+      if (e.btn === "PLAY" && e.down && !(fm.btn >> BIT.HOME & 1)) playPressed();
+      fm.btn = e.down ? fm.btn | bit : fm.btn & ~bit; sendBtns();
+    } else if (st.open.inst) play(e.key - 12, e.down);   // (its window: the keys play the instrument)
+    else { fm.keys = e.down ? fm.keys | 1 << e.key : fm.keys & ~(1 << e.key); sendKeys(); }
+    downShow();
+  }
+  if (!fm.on) return;
+  const keys = st.open.inst ? 0 : d.keys;          // (as it stands: a press lost on the way doesn't stay down)
+  if (fm.btn !== d.btn) { fm.btn = d.btn; sendBtns(); downShow(); }
+  if (fm.keys >>> 0 !== keys) { fm.keys = keys; sendKeys(); downShow(); }
+  const win = st.open.inst || st.open.keys ? remoteKnobs() : null;
+  d.enc.forEach((n, role) => {
+    if (!n) return;
+    flash("K" + [1, 3, 2, 4, 5, 6, 7][role], 450);
+    if (role >= 3 && win) { if (win[role - 3]) nudge(win[role - 3], n); return; }
+    if (role >= 3 && ["Store", "Load"].includes(N.LABELS[st.pn.page][role - 3])) {   // (the emulator has no sets of yours)
+      if (performance.now() - dg.told > 3000) say("Sets are opened and saved in the library here. GLO held saves this one.");
+      dg.told = performance.now(); return;
+    }
+    post({ type: "enc", role, n });
+  });
+  // MASTER: the volume here, once it's turned (its reading trembles by one)
+  if (dg.master < 0) dg.master = d.master;
+  else if (Math.abs(d.master - dg.master) > 1 || (d.master !== dg.master && (d.master === 0 || d.master === 64))) { flash("K0", 450); dg.master = d.master; setMaster(d.master); }
 }
+// what the emulator did, done here. The state is absolute; the values are those changed on it since the last frame
+whenEmu("did", (b) => { const m = fm.on && st.set ? N.readMirror(b) : null; if (m) mirrorApply(m); });
 function mirrorApply(m) {
-  const was = mir.last, at = N.mirrorPlace(m);
+  const was = mir.last, at = N.mirrorPlace(m), here = JSON.stringify([m.view, m.part, m.slot, m.lane, m.step, m.bar]);
   mir.last = m;
+  if (!was) { mir.place = here; return; }
   st.fmStep = m.beat; st.fmT = performance.now();
-  if (was && m.piece !== was.piece) openPiece(m.piece);
-  // the page, and where on it; also when something is touched there while the Studio shows another
-  const touched = m.values.length || m.events.length, place = JSON.stringify([m.view, m.part, m.slot, m.lane, m.step, m.bar]), moved = place !== mir.place;
-  if (at && (moved || (touched && st.pn.page !== at.page))) {
+  if (m.piece !== was.piece) {
+    if (m.piece < st.set.pieces.length) openPiece(m.piece, !st.mute.size && st.solo < 0);   // (M and S are put in as it's sent)
+    else { say(`This set has ${st.set.pieces.length} song${st.set.pieces.length > 1 ? "s" : ""}.`); hearSoon(); }
+  }
+  // the page, and where on it. A strip or a step's knobs opened by a key held on the FM-1 close with it (the mouse's stay)
+  if (at && here !== mir.place) {
+    const other = st.pn.page !== at.page, own = at.strip || at.step >= 0;
     if (st.slot !== m.slot) { st.slot = m.slot; st.held = []; }
     st.bar = m.bar; fitBar(); st.pn.lane = m.lane;
-    if (st.pn.page !== at.page) showPage(at.page);
-    st.pn.strip = at.strip; st.pn.step = at.step;
+    Object.assign(place, { slot: m.slot, lane: m.lane });
+    st.emuView = at.page;
+    if (other) showPage(at.page);
+    if (own ? fm.keys : mir.held || other) { st.pn.strip = at.strip; st.pn.step = at.step; mir.held = !!own; }
+    bump();
   }
-  mir.place = place;
+  mir.place = here;
   // the values
   let kept = false;
-  for (const [i, v] of m.values) {
-    const what = N.mirrorValue(ctx, i, v);
-    if (what === "set") {
-      kept = true;
-      if (st.sent && (i < 0x4000 || i >= 0x8000)) st.sent.set(i, v);   // (Live: the FM-1 has it)
-      if (i < 0x4000) quick(i, v, M.info(i));
-    } else if (what) sendLive(what);
+  for (const [i, v] of m.piece === st.piece ? m.values : []) {
+    if (st.masked.has(i)) continue;                // (muted here by M or S: the set keeps its own)
+    const id = N.MIRROR_LIVE[i - 0x4000];
+    if (id) { synth.known[id] = v; if (synth.busy) continue; }   // (busy: on its way to the value asked for here)
+    if (N.mirrorValue(ctx, i, v) === "set") kept = true;
   }
-  if (kept) edited();
-  mirrorEvents(m, was, at);
-  mirrorEmu();
-  // PLAY: here as there, once it changes (Live: the FM-1 is the sound, so BLN-1 here is not switched on for it)
-  if (was && m.playing !== was.playing) {
-    if (m.playing !== (st.emuOn && st.playing)) { if (st.emuOn || !st.live) playStop(); }
-    else if (!m.playing) dontPlay();               // (stopped while BLN-1 here was still switching on)
-  }
-  // MASTER: the volume here, once it's turned (its reading trembles by one)
-  if (mir.master < 0) mir.master = m.master;
-  else if (Math.abs(m.master - mir.master) > 1 || (m.master !== mir.master && (m.master === 0 || m.master === 64))) { mir.master = m.master; setMaster(m.master); }
-  st.fmDown = { btn: m.btn, keys: m.keys };
-  if (!was || touched || moved || m.btn !== was.btn || m.keys !== was.keys || m.litKeys !== was.litKeys) bump();
-}
-function mirrorEvents(m, was, at) {                // the presses, in their order
-  let btns = was ? was.btn : m.btn, keys = was ? was.keys : m.keys;
-  const synthPage = /^Play( \d)?$/.test(at ? at.page : ""), desk = m.perf && !synthPage;
+  if (kept) edited(true); else if (m.values.length) bump();
   for (const e of m.events) {
     if (e.did === "saved") save();
-    else if (e.did === "reset") say("The FM-1's song is back to its preset. The song here is kept as it is.");
-    else if (e.btn) {
-      const bit = BIT[e.btn], held = performance.now() - (mir.down[e.btn] ?? performance.now());
-      btns = e.down ? btns | 1 << bit : btns & ~(1 << bit);
-      if (e.down) mir.down[e.btn] = performance.now();
-      if (e.btn === "PLAY" && e.down && btns >> BIT.HOME & 1) combo([BIT.HOME, BIT.PLAY], 60);   // (the outro)
-      if (e.btn === "EDIT" && !e.down && held >= 480) press(BIT.EDIT, held < 1480 ? 650 : 1650);   // (the next chord; new chords)
-      if (e.btn === "REC" && st.emuOn && (synthPage || !e.down)) {   // (the Play pages' loop; elsewhere dub hold is in the state)
-        if (e.down) btn(BIT.REC, true); else setTimeout(() => btn(BIT.REC, false), Math.max(0, 80 - held));
-      }
-    } else if (e.key !== undefined && !st.open.inst) {
-      keys = e.down ? keys | 1 << e.key : keys & ~(1 << e.key);
-      const w = N.WHITE.indexOf(e.key), raw = synthPage || (desk && (N.DESK_RAW.has(e.key) || (keys >>> N.BLACK[5] & 1 && w >= 0 && w < 4)));
-      if (e.down ? raw && st.emuOn : mir.held.has(e.key)) mirrorKey(e.key, e.down);
-    }
+    else if (e.did === "reset") { say("This song is back to its preset."); setTimeout(hearSoon, 250); }
   }
+  if (m.synthMuted !== synth.muted) synthMuteIs(m.synthMuted);
 }

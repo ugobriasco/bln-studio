@@ -56,7 +56,7 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
 
   // the sound
   await page.click("#play"); await is("studio.st.playing", "Play: BLN-1 on, playing", 20000);
-  await is("studio.st.ph.step >= 0", "the playhead moves"); await is("studio.st.emuMirror", "the emulator is main's");
+  await is("studio.st.ph.step >= 0", "the playhead moves"); await is("studio.st.emuFollows", "the emulator is main's");
   await page.click("#panel >> [data-pad=SEL]"); await is("studio.st.emuView === 'Arrangement'", "SEL: the desk");
   await page.click("[data-track=Kick] [aria-label='Mute Kick']"); await sleep(700); check(await js("studio.st.playing"), "M on the kick: still playing, the set loaded again");
   const level = await js(`(async () => { const c = new OfflineAudioContext(1, 1, 44100); return c.sampleRate; })()`); check(level === 44100, "audio at the FM-1's rate");
