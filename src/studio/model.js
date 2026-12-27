@@ -358,24 +358,11 @@ export function setSirenKnob(set, s, k, v) {
 export const sirenText = (s, k, v) => { const kn = T.sirens[s].knobs[k]; return kn.text ? kn.text[v - kn.lo] ?? String(v) : String(v); };
 
 // ---------------------------------------------------------------- storage: what the FM-1 would hold
-// list: the device's LIST ([{ kind, index, length, pieces, name }], or null: not connected), plan: { slot: bytes } the
-// sets to be sent. -> { frames: [ "work" | "set" | "new" | "prep" | "free" ] (17), used, free, fits, sets: 8 slots
-// [{ index, name, length, incoming }], advice: [text] }
-export function storage(list, plan = {}) {
-  const sets = Array.from({ length: NSETS }, (_, i) => ({ index: i, name: "", length: 0, incoming: 0 }));
-  for (const e of list || []) if (e.kind === SET && e.index < NSETS) Object.assign(sets[e.index], { name: e.name, length: e.length });
-  for (const [k, n] of Object.entries(plan)) sets[+k].incoming = n;
-  const frames = ["work"];
-  for (const s of sets) if (s.incoming) frames.push(s.length ? "set" : "new"); else if (s.length) frames.push("set");
-  while (frames.length < FRAMES - PREP) frames.push("free");
-  frames.push("prep", "prep");
-  const used = frames.filter((f) => f === "work" || f === "set" || f === "new").length, free = FRAMES - PREP - used;
-  const advice = [];
-  const big = sets.filter((s) => (s.incoming || s.length) > FRAME * 0.8);
-  for (const s of big) advice.push(`Set ${s.index + 1} is ${Math.round((s.incoming || s.length) / FRAME * 100)}% of its 16 KB: one more piece may not fit.`);
-  if (!list) advice.push("Not connected: the FM-1's own sets are not shown. Connect it over USB to see them.");
-  advice.push(`${free} of ${FRAMES} frames stay free for sound kits (16 KB each) once samples arrive; 2 are always kept erased for safe writes.`);
-  return { frames, used, free, fits: sets.every((s) => (s.incoming || s.length) <= FRAME), sets, advice };
+// 17 frames of 16 KB: its pieces, a frame for each set (waiting: those not there yet), 2 kept erased
+// -> { frames: [ "work" | "set" | "new" | "prep" | "free" ] (17), free (KB) }
+export function storage(sets, waiting = 0) {
+  const free = FRAMES - PREP - 1 - sets, of = (n, what) => Array(n).fill(what);
+  return { frames: ["work", ...of(sets - waiting, "set"), ...of(waiting, "new"), ...of(free, "free"), ...of(PREP, "prep")], free: free * 16 };
 }
 
 // ---------------------------------------------------------------- the library
@@ -385,10 +372,23 @@ export function newItem(bytes, origin, name = null) {
   return { id: `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: name ?? (set.name || "Untitled"),
     kind: "set", bytes, origin, made: Date.now(), versions: [] };
 }
-export function fork(item, newName) {
-  const set = openSet(item.bytes);
-  set.name = newName;
-  return { ...newItem(saveSet(set), `forked from ${item.name}`, newName) };
+// a set's bytes with another name (12 characters at most: fitName)
+export function renamed(bytes, name) { const set = openSet(bytes); set.name = name; return saveSet(set); }
+// a set to start from: like's, with one song, every value where BLN-1 starts it
+export function freshSet(like, name) {
+  const set = openSet(like), p = set.pieces[0];
+  Object.assign(p, { name: "Song 1", par: T.params.map((q) => q.def), cues: null });
+  Object.assign(p.chunk, { recipe: 0, pings_ok: 0 });
+  setPar(p, PAR.TEMPO, 130); setMode(p, p.par[PAR.MODE]);
+  if (set.glob) set.glob.sir = T.sirens.flatMap((q) => q.knobs.map((k) => k.def));
+  Object.assign(set, { name, pieces: [p], other: [] });
+  return saveSet(set);
+}
+// what makes two sets the same one to the FM-1 (written in format f): the names, every value, the cues. Not when or by
+// what it was saved
+export function fingerprint(bytes, f = FORMAT) {
+  const s = openSet(f === FORMAT ? bytes : saveSet(openSet(bytes), f));
+  return JSON.stringify([s.name, s.pieces.map((p) => [p.name, p.par, p.chunk.pool, p.cues && { ...p.cues, index: 0 }]), s.glob && s.glob.sir]);
 }
 // a new version: the old bytes kept (the last 20)
 export function commit(item, bytes) {
@@ -399,4 +399,13 @@ export function fitName(text) {
   let t = (text || "").replace(/[^A-Za-z0-9 .\-'&!?/+#():,_]/g, "").trim().slice(0, 12);
   while (t) { try { if (nameFits(nameField(t)) >= 0) return t; } catch (_) { /* shorter */ } t = t.slice(0, -1).trim(); }
   return "Untitled";
+}
+// the same, not one of those taken: "Freitag", "Freitag 2", ..
+export function freeName(text, taken) {
+  const name = fitName(text);
+  if (!taken.includes(name)) return name;
+  for (let k = 2; ; k++) for (let n = 12; n >= 0; n--) {
+    const t = `${name.slice(0, n).trim()} ${k}`.trim();
+    if (fitName(t) === t) { if (taken.includes(t)) break; return t; }
+  }
 }

@@ -3,7 +3,6 @@
 // Evolution on the right; the windows over it.
 import { Ask } from "./Ask.jsx";
 import { Evolution } from "./Evolution.jsx";
-import { Fm1Window } from "./Fm1.jsx";
 import { Instrument } from "./Instrument.jsx";
 import { Lanes } from "./Lanes.jsx";
 import { Panel } from "./Panel.jsx";
@@ -19,6 +18,6 @@ export const App = () => (
       <div className="flex min-w-0 flex-1 flex-col"><Lanes /><Panel /></div>
       <Evolution />
     </div>
-    <Instrument /><Fm1Window /><SoundKeys /><Ask />
+    <Instrument /><SoundKeys /><Ask />
   </div>
 );

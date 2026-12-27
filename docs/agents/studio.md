@@ -45,6 +45,24 @@ bln-1's `docs/agents/studio.md`. Here:
 
 IndexedDB `bln-studio` in the app's user data folder. `npm run dev` runs on another origin, so its library is separate.
 
+- `localStorage` `bln-library`: the sets' order, and which ready-made sets were put in (`had`). Each goes in once, as a set like any
+  other (Ugo, 2026-12-27: "ready made sets can also be crud"); one deleted stays away until "Restore ready-made sets".
+- Items are never changed in place: `keep()` writes those that are new objects. `act()` is the way to change the library or the
+  slots, so Undo works; saving the open set isn't undone (`save` puts it in every step of `st.past`).
+
+## The sidebar and the FM-1's slots
+
+Ugo, 2026-12-27, from a mock he approved: all of it in the sidebar; one stack hanging from the top; the FM-1's part has only Sync
+and Clear, or Connect. Loading a set is left to the FM-1's Set page.
+
+- `src/engine/slots.js`: `st.slots` is what the FM-1 holds, `st.want` what it will hold. Sync goes one way, to the FM-1.
+  Two sets are the same by `M.fingerprint` (names and values, in the format the FM-1 reads), not by their bytes.
+- Which library set a slot belongs to isn't stored on the FM-1: `homeOf` finds it by content, also among a set's earlier
+  `versions`. That is how a slot is known to be older than the library, and why a rename makes a version.
+- `sync()` in `device.js`: one set goes by COMMIT, several by RESTORE (one GLO; the FM-1's screen says "RESTORE BACKUP?"), an
+  emptied slot by DELETE (a GLO each). It reads the slots it is about to change first, and stops if they changed meanwhile.
+- `src/engine/drag.js` is pointer events, not HTML5 drag and drop: `data-drop` says what a place takes. `side.js` is the layout.
+
 ## Sync
 
     npm run sync -- ../bln-1
@@ -59,7 +77,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 `npm test` = lint, build, then `test/`:
 
 - `model.test.js`, `panel.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
-- `*.app.js`: the real app driven by Playwright. `ui` alone; `dongle`, `live`, `instrument` against bln-1's host
+- `*.app.js`: the real app driven by Playwright. `ui` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 
 The FM-1 parts need a bln-1 checkout at `../bln-1` (or `BLN1=path`) with `build/host/amb_host_bln` (`host/build_host.sh`

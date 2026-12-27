@@ -1,32 +1,76 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The FM-1's window: its 8 sets (load, read, delete), sending the open one, its storage.
-import { deleteSet, loadSet, readSet, readWork, sendSet } from "../engine/device.js";
-import { bump, st, useStudio } from "../engine/state.js";
-import { Btn, Cap, cn, Row, Select } from "./bits.jsx";
-import { Frames, TONE, useStorage } from "./Storage.jsx";
-import { Title, Win } from "./Win.jsx";
+// The FM-1 in the sidebar: connected or not, its memory, its 8 slots, and only Clear and Sync (Ugo, 2026-12-27). What waits
+// for Sync is orange (engine/slots.js).
+import { useState } from "react";
+import { connect, sync } from "../engine/device.js";
+import { grab, useDrag } from "../engine/drag.js";
+import { side, sizeOf } from "../engine/side.js";
+import { clearAll, clearSlot, isSel, renameSlot, slots } from "../engine/slots.js";
+import { bump, st } from "../engine/state.js";
+import * as M from "../studio/model.js";
+import { Btn, cn } from "./bits.jsx";
+import { aboutOf } from "./Library.jsx";
+import { Bar, Head, Info, NameInput } from "./Section.jsx";
 
-const KEY = [["work", "pieces"], ["set", "a set"], ["new", "to be sent"], ["prep", "kept erased"], ["free", "free"]];
-function Body() {
-  const s = useStorage(), small = "h-6 px-1.5 text-[10px]";
+const TONE = { work: "bg-white", set: "bg-[#a5a39d]", new: "bg-accent", prep: "bg-[repeating-linear-gradient(-45deg,#77797d_0_2px,#26282c_2px_4px)]", free: "bg-well" };
+const HINTS = ["Drag sets in and out, or from slot to slot.", "Orange waits for Sync. Then answer GLO on the FM-1.", "Clear empties the slot you clicked, or all 8.",
+  "Memory bar: white is what is loaded, grey a stored set, orange one waiting for Sync, striped always kept free."];
+
+function stateOf({ is, to, home, changed }) {
+  if (!changed) return !to ? "" : home ? aboutOf(to).bpm : "only here";
+  if (!is) return "new";
+  return to && (to.name === is.name || (is.from && is.from === to.from)) ? "update" : `was ${is.name}`;
+}
+function Slot({ x }) {
+  const { i, to, changed } = x, drag = useDrag(), [naming, setNaming] = useState(false), o = { at: "slot", id: i }, on = isSel("slot", i);
+  const over = drag && drag.over && drag.over.k === "slot" && drag.over.i === i;
   return (
-    <div className="flex flex-col gap-3.5 px-4 pb-[18px] pt-3.5">
-      <div id="slots" className="grid grid-cols-4 gap-1.5">{s.sets.map((x) => (
-        <div key={x.index} className={cn("flex min-h-[92px] flex-col gap-1.5 border border-[#3a3a38] p-2", !x.length && "border-dashed border-rule")}>
-          <Cap>Set {x.index + 1}{x.incoming > 0 && " · incoming"}</Cap><span className="text-[14px] font-bold uppercase leading-tight tracking-[.04em]">{x.length ? x.name || "(no name)" : st.list ? "empty" : "?"}</span><span className="text-muted">{x.length > 0 && `${(x.length / 1024).toFixed(1)} KB`}</span>
-          <Row className="mt-auto gap-[3px]"><Btn className={small} disabled={!st.dev || !x.length} title="Load it into the FM-1's pieces" onClick={() => loadSet(x.index)}>Load</Btn><Btn className={small} disabled={!st.dev || !x.length} title="Read it into your library" onClick={() => readSet(x.index)}>Read</Btn>
-            <Btn className={small} disabled={!st.dev || !x.length} aria-label={`Delete set ${x.index + 1}`} title="Delete it on the FM-1" onClick={() => deleteSet(x.index)}>✕</Btn></Row>
-        </div>))}</div>
-      <Row><Cap>Send the open set to</Cap><Select id="send-slot" aria-label="The FM-1's set it goes to" value={st.sendSlot} onChange={(e) => { st.sendSlot = +e.target.value; bump(); }}>{s.sets.map((x) => <option key={x.index} value={x.index}>set {x.index + 1}{x.length ? ` (replaces ${x.name || "it"})` : st.list ? " (empty)" : ""}</option>)}</Select>
-        <Btn id="send" disabled={!st.set || !st.dev || !s.fits} onClick={sendSet} className="border-accent bg-accent text-[#111]">Send</Btn><Btn disabled={!st.dev} onClick={readWork}>Read its pieces into the library</Btn></Row>
-      <div><Cap className="mb-1.5 block">Storage · 17 frames of 16 KB</Cap><Frames frames={s.frames} />
-        <Row className="mt-1.5 gap-x-3.5 gap-y-1">{KEY.map(([k, name]) => <Cap key={k}><i className={cn("mr-1 inline-block size-2.5 align-[-1px]", TONE[k])} />{name}</Cap>)}</Row>
-        <p className={cn("mb-1 mt-2.5 font-semibold", s.fits ? "text-good" : "text-accent")}>{s.fits ? `Fits: ${s.free} of 17 frames free after sending.` : "Too big: a set holds 16 KB at most."}</p>
-        <ul className="list-disc pl-[18px] text-muted">{s.advice.map((t) => <li key={t}>{t}</li>)}</ul></div>
+    <div data-drop={`slot:${i}`} title={`Slot ${i + 1}: ${to ? `${to.name}: ${aboutOf(to).songs}` : "empty"}${changed ? " (not on the FM-1 yet)" : ""}`} onPointerDown={(e) => grab(o, e)}
+      className={cn("flex h-[26px] shrink-0 items-center gap-[7px] border border-dashed border-[#7b7e84] px-[7px]", to && "border-solid border-well bg-well", changed && "border-solid border-accent",
+        on && "outline-2 outline-ink", over && "bg-[#4a2d21] outline-2 outline-accent", drag && drag.o.at === "slot" && drag.o.id === i && "opacity-40")}>
+      <span data-grip="" aria-hidden="true" className="touch-none px-0.5 text-[#c4c3bf]">{i + 1}</span>
+      {naming && to ? <NameInput value={to.name} label="The set's name" className="h-5" onDone={(t) => { setNaming(false); if (t !== null) renameSlot(i, t); }} />
+        : <button type="button" aria-pressed={on} onClick={() => { st.sel = on ? null : o; bump(); }} onDoubleClick={() => { st.sel = o; setNaming(true); bump(); }}
+          onKeyDown={(e) => { if (e.key === "F2") setNaming(true); else if ((e.key === "Delete" || e.key === "Backspace") && to) clearSlot(i); }}
+          className={cn("flex min-w-0 flex-1 items-center gap-2 text-left", to && "cursor-grab")}>
+          <b className={cn("shrink-0 text-[13px] text-[#b5b4b0]", to && "text-white")}>{to ? to.name : "empty"}</b>
+          <span className={cn("flex-1 truncate text-right text-[11px] text-[#c4c3bf]", changed && "text-[#ff9a73]")}>{stateOf(x)}</span></button>}
     </div>
   );
 }
-export function Fm1Window() {
-  useStudio();
-  return <Win id="fm1" label="The FM-1's sets" head={<><Title>FM-1</Title><span className="flex-1 text-muted">{st.work ? `Its pieces now: ${st.work}` : st.dev ? "" : "Not connected: Connect, in the sidebar."}</span></>}><Body /></Win>;
+function Foot({ all }) {
+  const drag = useDrag(), n = all.filter((x) => x.changed).length, pick = st.sel && st.sel.at === "slot" ? st.sel.id : -1, btn = "h-[30px] border-[#6d7076] text-[10px] tracking-[.03em]";
+  if (drag) { const z = drag.over && drag.over.k === "bin"; return <div data-drop="bin" className={cn("flex flex-1 items-center justify-center border-2 border-dashed border-[#c4c3bf] bg-well font-semibold text-[#c4c3bf]", z && "border-[#ff7a47] text-[#ff7a47]")}>{drag.o.at === "slot" ? "Drop to empty the slot" : "Drop to delete the set"}</div>; }
+  if (st.asking) return (
+    <div id="asking" title={st.asking.about} className="flex min-w-0 flex-1 flex-col justify-center bg-black px-2 text-[11px] leading-[14px]"><b className="truncate">{st.asking.title}</b>{st.asking.about && <span className="truncate text-[#ff9a73]">On the FM-1: GLO yes, others no</span>}</div>);
+  const what = (x) => `${x.i + 1}: ${x.to ? x.to.name : `${x.is.name} deleted`}`;
+  return (
+    <>
+      <Btn id="clear" className={btn} disabled={pick < 0 ? !all.some((x) => x.to) : !all[pick].to} title={pick < 0 ? "Empty all 8 slots. Click a slot to clear that one" : `Empty slot ${pick + 1}`} onClick={() => (pick < 0 ? clearAll() : clearSlot(pick))}>{pick < 0 ? "Clear all" : `Clear ${pick + 1}`}</Btn>
+      <Btn id="sync" className={cn(btn, "flex-1", n > 0 && "border-accent bg-accent text-[#111]")} disabled={!n} title={n ? all.filter((x) => x.changed).map(what).join("\n") : "The FM-1 has what you see here"} onClick={sync}>{n ? `Sync ${n} change${n > 1 ? "s" : ""}` : "In sync"}</Btn>
+    </>
+  );
+}
+export function Fm1() {
+  const drag = useDrag(), all = slots(), open = side.fm || !!(drag && all), used = all ? all.filter((x) => x.to).length : 0, mem = M.storage(used, all ? all.filter((x) => x.to && x.changed).length : 0);
+  return (
+    <>
+      <section aria-label="FM-1" data-size="fm" style={sizeOf("fm", open && !!all)} className="flex flex-col border-b border-rule bg-case">
+        <Head k="fm" title="FM-1" open={open} className="border-0 bg-transparent">
+          <Info label="About the FM-1's slots" lines={HINTS} />
+          <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 normal-case tracking-normal"><i className={cn("size-2 shrink-0 bg-[#77756f]", st.dev && "bg-good")} /><span className="truncate">{st.dev ? st.dev.info.version : "not connected"}</span></span>
+        </Head>
+        {open && <div className="flex min-h-0 flex-auto flex-col px-2.5 pb-2.5 pt-0.5">
+          {!st.dev ? <Btn id="dev-connect" className="h-8 border-accent bg-accent text-[#111]" disabled={st.devTone === "busy"} onClick={connect}>{st.devTone === "busy" ? "Connecting…" : "Connect"}</Btn>
+            : !all ? <p className="text-[11px] text-[#d3d2ce]">Reading its sets…</p> : <>
+              <div className="mb-[7px] shrink-0 text-[11px] text-[#d3d2ce]"><div className="truncate">Loaded: {st.work || "?"}</div>
+                <div aria-hidden="true" className="my-[3px] grid grid-cols-17 gap-0.5">{mem.frames.map((f, i) => <div key={i} data-frame={f} className={cn("h-2", TONE[f])} />)}</div>
+                <div className="flex justify-between"><span>{used} of 8 sets</span><span>{mem.free} KB free</span></div></div>
+              <div className="mb-[9px] flex h-[30px] shrink-0 gap-1"><Foot all={all} /></div>
+              <div id="slots" className="-m-0.5 flex min-h-[42px] flex-auto flex-col gap-0.5 overflow-y-auto p-0.5 [scrollbar-color:#77797d_transparent]">{all.map((x) => <Slot key={x.i} x={x} />)}</div></>}
+        </div>}
+      </section>
+      {open && all && <Bar k="fm" label="Resize the FM-1 part" />}
+    </>
+  );
 }

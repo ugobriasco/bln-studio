@@ -19,7 +19,8 @@ const FAKE = () => {
   const ls = new Set();
   const input = { id: "in", name: "FM-1", state: "connected", open: async () => {}, addEventListener: (t, f) => ls.add(f), removeEventListener: (t, f) => ls.delete(f) };
   const output = { id: "out", name: "FM-1", state: "connected", open: async () => {}, send: (b) => window.__sx(Array.from(b)) };
-  navigator.requestMIDIAccess = async (o) => ({ sysex: !!(o && o.sysex), inputs: new Map([["in", input]]), outputs: new Map([["out", output]]), onstatechange: null });
+  const access = { inputs: new Map([["in", input]]), outputs: new Map([["out", output]]), onstatechange: null };
+  navigator.requestMIDIAccess = async () => access;
   window.__in = (b) => { const ev = { data: new Uint8Array(b), target: input }; ls.forEach((f) => f(ev)); };
 };
 

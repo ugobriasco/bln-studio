@@ -131,3 +131,11 @@ export function holdNote(p, n) {
   const got = chordOf(st.held);
   if (got) setSlot(p, st.slot, got); else bump();
 }
+
+// the chord a song is known by: its Loop's (or Hold's) first; where BLN-1 walks by itself, the key's own
+export function mainChord(p) {
+  const first = M.chordPlay(p) !== "Walk" && loopEvents(p)[0];
+  if (first && first.how === "mine") return first.name;
+  const has = (semi) => p.chunk.pool >> semi & 1;
+  return NOTE[p.par[M.PAR.ROOT]] + (has(3) && !has(4) ? "m" : "");
+}
