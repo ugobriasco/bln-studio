@@ -3,8 +3,8 @@
 Design sets for [BLN-1](https://github.com/ugobriasco/bln-1), hear them, and play them on the M-VAVE FM-1. A desktop
 app for macOS, Windows and Linux.
 
-BLN-1 itself runs inside it, so you hear a set without an FM-1, and it works offline. The Web Studio on BLN-1's site is a
-free demo of it.
+It is the BLN Web Studio as an app: the same grid, the same panel, the same windows. BLN-1 itself runs inside it, so you
+hear a set without an FM-1, and it works offline.
 
 ## Run it
 
