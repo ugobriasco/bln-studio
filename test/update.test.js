@@ -10,16 +10,27 @@ import { test } from "node:test";
 import { newest, stuck, updater } from "../electron/update.js";
 import { versionOf } from "../scripts/version.js";
 
-const ZIP = Buffer.from("a new app"), U = "https://x/releases/";
+const ZIP = Buffer.from("a new app"), U = "https://x/repos/o/r/releases/";
 const feed = (build, version, tag, more) => ({ build, version, tag, files: { arm64: { name: "a.zip", size: ZIP.length, sha256: createHash("sha256").update(ZIP).digest("hex"), ...more } } });
 function setup(t, feeds) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "bln-update-")), bundle = path.join(root, "BLN Studio.app"), dir = path.join(root, "updates"), asked = [], told = [];
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(bundle); fs.writeFileSync(path.join(bundle, "v"), "old");
-  const fetch = async (url) => { asked.push(url); const f = url.endsWith("a.zip") ? ZIP : feeds[url.includes("main-build") ? "main" : "release"]; return new Response(f ? (f === ZIP ? ZIP : JSON.stringify(f)) : "", { status: f ? 200 : 404 }); };
+  // GitHub's API: a release lists its assets, each at a url of its own. s.token: private, and this opens it
+  const s = { bundle, dir, asked, told, feeds, token: "", tokenFile: path.join(root, "token"), inApp: () => fs.readFileSync(path.join(bundle, "v"), "utf8") };
+  const fetch = async (url, { headers }) => {
+    asked.push(url); const got = headers.authorization, no = (status) => new Response("", { status });
+    if (got && got !== `Bearer ${s.token}`) return no(401);
+    if (s.token && !got) return no(404);
+    if (url === U) return new Response("[]");
+    const which = /main/.test(url) ? "main" : "release", f = feeds[which];
+    if (!f) return no(404);
+    if (url.endsWith("/zip")) return new Response(ZIP);
+    return new Response(JSON.stringify(url.endsWith("/json") ? f : { assets: [{ name: "latest.json", url: `https://x/${which}/json` }, { name: "a.zip", url: `https://x/${which}/zip` }] }));
+  };
   const unpackWith = async (zip, to) => { const app = path.join(to, "BLN Studio.app"); fs.mkdirSync(app, { recursive: true }); fs.copyFileSync(zip, path.join(app, "v")); return app; };
-  const make = () => updater({ fetch, updates: U, build: 10, id: "x", bundle, dir, arch: "arm64", tell: (s) => told.push(s.step), unpackWith });
-  return { make, bundle, dir, asked, told, feeds, inApp: () => fs.readFileSync(path.join(bundle, "v"), "utf8") };
+  const make = () => updater({ fetch, updates: U, build: 10, id: "x", bundle, dir, tokenFile: s.tokenFile, arch: "arm64", tell: (s) => told.push(s.step), unpackWith });
+  return Object.assign(s, { make });
 }
 
 test("the newest build, by its number", () => {
@@ -33,7 +44,7 @@ test("fetched, then in the app's place as it quits; the old one gone at the next
   await up.check();
   assert.deepEqual(up.state(), { step: "ready", version: "0.0.1-abc", error: "" });
   assert.deepEqual(s.told, ["checking", "downloading", "ready"]);
-  assert.equal(s.asked.at(-1), U + "download/main-build/a.zip");
+  assert.equal(s.asked.at(-1), "https://x/main/zip");
   assert.equal(s.inApp(), "old"); assert.ok(up.install()); assert.equal(s.inApp(), "a new app");
   s.make(); assert.deepEqual(fs.readdirSync(s.dir), []);
 });
@@ -55,8 +66,15 @@ test("a swap that fails leaves the app, says why at the next start, and doesn't 
   await up.check(); fs.rmSync(path.join(s.dir, "12"), { recursive: true });
   assert.ok(!up.install()); assert.equal(s.inApp(), "old");
   const again = s.make(), n = s.asked.length; await again.check();
-  assert.match(again.state().error, /could not replace/); assert.equal(s.asked.length, n + 2);
+  assert.match(again.state().error, /could not replace/); assert.equal(s.asked.filter((u) => u.endsWith("/zip")).length, 1); assert.ok(s.asked.length > n);
   await again.check(true); assert.equal(again.state().step, "ready");
+});
+test("a private repository: locked until a good token is given, which only this user can read", async (t) => {
+  const s = setup(t, { main: feed(12, "0.0.1-abc", "main-build") }), up = s.make(); s.token = "good";
+  await up.check(); assert.equal(up.state().step, "locked"); assert.match(up.state().error, /need a GitHub token/);
+  up.setToken("bad"); await up.check(); assert.equal(up.state().step, "locked"); assert.match(up.state().error, /expired/);
+  up.setToken("good"); await up.check(); assert.equal(up.state().step, "ready");
+  assert.equal(fs.statSync(s.tokenFile).mode & 0o777, 0o600);
 });
 test("an app opened from the .dmg says to move it", () => { assert.match(stuck("/Volumes/BLN Studio/BLN Studio.app"), /Applications/); });
 

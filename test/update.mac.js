@@ -17,10 +17,15 @@ const out = (cmd, ...a) => { try { return execFileSync(cmd, a, { encoding: "utf8
 const installed = () => out("plutil", "-extract", "CFBundleShortVersionString", "raw", `${APP}/Contents/Info.plist`);
 
 const server = http.createServer((q, r) => {
-  const file = path.join(RELEASE, path.basename(q.url)); console.log("  asked", q.url);
-  if (!q.url.startsWith(`/download/${want.tag}/`) || !fs.existsSync(file)) return r.writeHead(404).end();
-  fs.createReadStream(file).pipe(r.writeHead(200));
-}).listen(0, "127.0.0.1");
+  // as GitHub does for a private repository: the token, or 404; an asset is a redirect to another host, which refuses the token
+  const at = `http://127.0.0.1:${server.address().port}`, file = path.join(RELEASE, path.basename(q.url)), auth = q.headers.authorization; console.log("  asked", q.url);
+  if (q.url.startsWith("/store/")) return auth ? r.writeHead(400).end() : fs.createReadStream(file).pipe(r.writeHead(200));
+  if (auth !== "Bearer good") return r.writeHead(auth ? 401 : 404).end();
+  if (q.url.startsWith("/asset/")) return r.writeHead(302, { location: `${at.replace("127.0.0.1", "localhost")}/store/${path.basename(file)}` }).end();
+  if (q.url === "/") return r.end("[]");
+  if (q.url !== "/tags/main-build") return r.writeHead(404).end();
+  r.end(JSON.stringify({ assets: fs.readdirSync(RELEASE).map((name) => ({ name, url: `${at}/asset/${name}` })) }));
+}).listen(0);
 await new Promise((r) => server.once("listening", r));
 
 await build({ mac: ["dir"], [process.arch]: true, publish: "never", config: { directories: { output: "release/old" },
@@ -30,7 +35,10 @@ execFileSync("ditto", [path.join(RELEASE, "old", process.arch === "arm64" ? "mac
 check(installed() === "0.0.0-old", "the older app is in Applications");
 
 let app = await _electron.launch({ executablePath: EXE }), page = await app.firstWindow();
-await page.waitForSelector("#update", { timeout: 120000 });
+await page.click("#update-token", { timeout: 30000 }); await page.fill("#ask input", "good");
+await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); });   // (its answer: "Later")
+await page.keyboard.press("Enter");
+await page.waitForSelector("#update", { timeout: 120000 }).catch(async (e) => { console.log(await page.evaluate("studio.st.update")); throw e; });
 check(/ready/.test(await page.getAttribute("#update", "title")), "it found the newer one, and offers to restart");
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/update.png` }); }
 const gone = new Promise((r) => app.process().once("exit", r)), pid = app.process().pid;

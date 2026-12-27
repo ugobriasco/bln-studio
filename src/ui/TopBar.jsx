@@ -3,6 +3,7 @@
 import { emuPower, playStop } from "../engine/emulator.js";
 import { download, save } from "../engine/library.js";
 import { piece, st, useStudio } from "../engine/state.js";
+import { askToken } from "../engine/updates.js";
 import * as M from "../studio/model.js";
 import { Btn, Cap, cn, Icon } from "./bits.jsx";
 
@@ -24,6 +25,7 @@ export function TopBar() {
       {st.dirty && <Cap id="dirty" className="self-center px-2.5 text-accent">not saved</Cap>}
       <span id="msg" role="status" title={text} className={cn("min-w-0 flex-1 self-center truncate px-3 text-[11px] text-muted", err && "text-accent")}>{text}</span>
       {st.update.step === "ready" && <B id="update" className="border-l text-accent" title={`BLN Studio ${st.update.version} is ready. It also installs when you quit`} onClick={() => window.updates.restart()}>Restart to update</B>}
+      {st.update.step === "locked" && <B id="update-token" className="border-l text-muted" title={`${st.update.error} Click to add one`} onClick={askToken}>Set up updates</B>}
       <span className="inline-flex items-center gap-[7px] border-l border-rule px-3.5 text-[11px] whitespace-nowrap">
         <span className={cn("size-[9px] bg-[#5a5a57]", st.devTone === "ok" && "bg-good", st.devTone === "warn" && "bg-accent")} /><span id="dev-text">{st.devText}</span></span>
     </header>

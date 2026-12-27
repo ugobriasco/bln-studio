@@ -2,7 +2,7 @@
 // BLN Studio's window. The page (dist/, built by Vite) is served from app://studio, so its library (IndexedDB) has one home
 // and the emulator's worklet and wasm load as on a site. The page talks to
 // nothing but the FM-1: Web MIDI is the only thing allowed. The app itself asks GitHub for a newer build (update.js).
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from "electron";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -25,10 +25,11 @@ async function serve(request) {
 const { buildNumber: build, updates } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8"));
 const page = () => BrowserWindow.getAllWindows()[0];
 let up = null, restarting = false;
+// (Node's fetch, not net.fetch: that one sends the token on to the host GitHub redirects to)
 function startUpdates() {
   if (!app.isPackaged || process.platform !== "darwin" || !Number.isInteger(build)) return;
-  up = updater({ fetch: (...a) => net.fetch(...a), updates, build, id: "com.ugobriasco.bln-studio", bundle: path.resolve(app.getPath("exe"), "../../.."),
-    dir: path.join(app.getPath("userData"), "updates"), tell: (s) => page()?.webContents.send("update", s) });
+  up = updater({ fetch, updates, build, id: "com.ugobriasco.bln-studio", bundle: path.resolve(app.getPath("exe"), "../../.."),
+    dir: path.join(app.getPath("userData"), "updates"), tokenFile: path.join(app.getPath("userData"), "github-token"), tell: (s) => page()?.webContents.send("update", s) });
   setTimeout(up.check, 5000); setInterval(up.check, 60 * 60e3);
   app.on("will-quit", () => { up.install(); if (restarting) app.relaunch({ args: [] }); });
 }
@@ -38,6 +39,7 @@ async function checkNow() {                         // (from the menu: always an
   if (!up) return show("This copy doesn't update itself.", "Only the Mac app downloaded from GitHub does.");
   await up.check(true);
   const { step, version, error } = up.state();
+  if (step === "locked") { if ((await show(error, "BLN Studio's repository is private. A read-only token lets the app fetch its updates.", ["Add a token", "Cancel"])).response === 0) page()?.webContents.send("update-token"); return; }
   if (error) return show("The update didn't work.", error);
   if (step !== "ready") return show("BLN Studio is up to date.", `Version ${app.getVersion()}`);
   if ((await show(`BLN Studio ${version} is ready.`, "Restart now, or it installs when you quit.", ["Restart", "Later"])).response === 0) restart();
@@ -80,6 +82,7 @@ else {
     Menu.setApplicationMenu(menu());
     ipcMain.on("update-ask", (e) => { if (up) e.sender.send("update", up.state()); });
     ipcMain.on("update-restart", restart);
+    ipcMain.on("update-token", async (_, text) => { if (!up || typeof text !== "string") return; await up.check(); up.setToken(text.trim()); checkNow(); });
     open();
     startUpdates();
   });

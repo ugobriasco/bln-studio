@@ -5,7 +5,8 @@ import { libLoad, openItem, readyLoad, save } from "./engine/library.js";
 import { fm } from "./engine/emulator.js";
 import { letGoKey, synth } from "./engine/panel.js";
 import { mir } from "./engine/remote.js";
-import { bump, say, st } from "./engine/state.js";
+import { say, st } from "./engine/state.js";
+import "./engine/updates.js";
 import { closeFront } from "./engine/windows.js";
 import * as M from "./studio/model.js";
 import "./styles.css";
@@ -19,7 +20,6 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("keyup", typeUp);
 window.addEventListener("blur", letGoKey);
 window.addEventListener("beforeunload", (e) => { if (st.dirty) e.preventDefault(); });   // (electron/main.js asks)
-window.updates.on((s) => { st.update = s; bump(); });
 
 createRoot(document.getElementById("root")).render(<App />);
 await Promise.all([libLoad().catch((e) => say("Your library could not be opened: " + e.message, true)), readyLoad()]);
