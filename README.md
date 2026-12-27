@@ -42,12 +42,21 @@ computer.
 
 ## With an FM-1
 
-Connect it by USB, then press **Connect** in the sidebar. From there you can send the open set to it and load, read or
-delete the sets on it.
+Connect it by USB, then press **Connect** in the sidebar. Its 8 sets show under your library.
+
+- Drag a set from the library onto a slot, from slot to slot, or from a slot into the library. Double-click one to rename it.
+- What you change is orange and waits. **Sync** puts it on the FM-1, which asks first: press GLO there for yes. A set you
+  have changed and saved in the library since is brought up to date too.
+- Every set is checked first. If one is damaged or doesn't fit, nothing is written. What the FM-1 can't hold is listed
+  before you go on.
+- **Clear** empties the slot you clicked, or all 8, at the next Sync. **Undo** is in the bar.
+- To load one of its sets, use the FM-1's own Set page.
+
+Two more ways to use them together:
 
 - **FM-1 controls Studio** (over the panel, on by default): the FM-1 goes silent, and its buttons, knobs and keys control
   the app. Its own songs stay as they are. It needs firmware newer than BLN-1 0.1.1.
-- **Live**: the other way round. The FM-1 plays, and what you change in the app changes on it.
+- **Live** (in the sidebar's Settings): the other way round. The FM-1 plays, and what you change in the app changes on it.
 
 One of the two is on at a time. With both off, the FM-1 is itself again.
 
@@ -56,7 +65,16 @@ One of the two is on at a time. With both off, the FM-1 is itself again.
 The app has its own library, and can't see the one in your browser. To bring your sets over:
 
 1. On the [Learn](https://ugobriasco.github.io/bln-1/learn/) page (the Web Studio before), open each set and press Download.
-2. In the app, press **Import sets** and pick all the files at once.
+2. In the app, press **Import** and pick all the files at once, or drop them on the library.
+
+## Where your sets are
+
+In the folder `BLN Studio` inside your computer's Music folder: one `.bln1` file for each set, with its songs in it. In the
+app: Settings > **Library folder**. Copy the folder to back everything up. A `.bln1` file you put in it is in the library the
+next time you open the app. The last 20 versions of each set are in `Earlier versions`, and the sets you deleted in `Deleted`
+(the last 50).
+
+A synth recording (REC on a Play page) is kept with its song here. The FM-1 can't store one yet.
 
 Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
 

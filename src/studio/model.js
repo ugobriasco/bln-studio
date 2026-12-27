@@ -5,7 +5,8 @@
 // (src/ui), the tests drive this (test/model.test.js). Notes for agents: docs/agents/studio.md.
 //   A set opened is made today's format (bln1makeset.js's LIFT: an older piece's missing values 0, as the firmware
 //   reads them), so every value sits where the table says. Saved, it is a SET container of today's format: META,
-//   GLOB, each piece's PIEC (FULL: every value), each piece's CUES as it came, then the chunks the page doesn't know.
+//   GLOB, each piece's PIEC (FULL: every value), each piece's CUES as it came, then the chunks the page doesn't know, and
+//   STUD: what only the Studio keeps (below). For the FM-1 (forFm1) the same without STUD.
 import { parse, build, nameField, nameFits, name as fieldText, FULL } from "../bln1/bln1container.js";
 import { T } from "../bln1/bln1cuetables.js";
 import { LIFT, MODES_FROM, P_SMODE } from "../bln1/bln1makeset.js";
@@ -58,11 +59,56 @@ export function openSet(bytes) {
       cues: c.chunks.find((x) => x.id === "CUES" && x.index === ch.index) || null });
   }
   if (!pieces.length) throw new StudioError("file", "No pieces in it.");
-  const other = c.chunks.filter((x) => !["META", "GLOB", "PIEC", "CUES"].includes(x.id));
+  const own = c.chunks.map(readStudio).find(Boolean) || { songs: [] }, { songs, ...studio } = own;
+  pieces.forEach((p, k) => { p.studio = isObj(songs[k]) ? songs[k] : {}; });
+  const other = c.chunks.filter((x) => !["META", "GLOB", "PIEC", "CUES", STUDIO].includes(x.id));
   if (h.format < MODES_FROM && g && g.par.length > P_SMODE)   // (format 49: a Mode for each piece; before, GLOB's for all)
     for (const p of pieces) p.par[P_SMODE] = g.par[P_SMODE];
   return { name: meta ? fieldText(meta.name) : "", kind: h.kind, format: h.format, flags: h.flags, meta,
-    glob: g ? { ...g, par: lift(Array.from(g.par)), sir: keysOf(Array.from(g.sir)) } : null, pieces, other };
+    glob: g ? { ...g, par: lift(Array.from(g.par)), sir: keysOf(Array.from(g.sir)) } : null, pieces, other, studio };
+}
+
+// ---------------------------------------------------------------- what only the Studio keeps (Ugo, 2026-12-27: "Studio
+// should save songs only in the local machine. Porting sets into fm-1 will be handled afterwards")
+// a chunk of its own, STUD, which BLN-1 skips: JSON, { v: 1, songs: [{ .. }] }, a song's as piece.studio. What isn't known
+// here is kept as it came
+//   synth: the Play synth's recording, { bars: 1 | 2 | 4, notes: [[step, length, MIDI note]] in sixteenths, sound: { voice,
+//   cut, .. } (panel.js's LIVE) }
+const STUDIO = "STUD", isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+function readStudio(ch) {
+  if (ch.id !== STUDIO) return null;
+  try { const o = JSON.parse(new TextDecoder().decode(ch.data)); return isObj(o) && Array.isArray(o.songs) ? o : null; } catch { return null; }
+}
+function studioChunk(set) {
+  const songs = set.pieces.map((p) => p.studio || {}), rest = Object.fromEntries(Object.entries(set.studio || {}).filter(([k]) => k !== "v"));
+  if (!songs.some((x) => Object.keys(x).length) && !Object.keys(rest).length) return [];
+  return [{ id: STUDIO, data: new TextEncoder().encode(JSON.stringify({ v: 1, ...set.studio, songs })) }];
+}
+// the synth's recording of a song, as it can be played, or null
+const BARS_REC = [1, 2, 4], int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+export function recording(piece) {
+  const r = piece && piece.studio && piece.studio.synth;
+  if (!isObj(r) || !BARS_REC.includes(r.bars) || !Array.isArray(r.notes)) return null;
+  const notes = r.notes.filter((n) => Array.isArray(n) && int(n[0], 0, 63) && int(n[1], 1, 64) && int(n[2], 0, 127));
+  return notes.length ? { bars: r.bars, notes, sound: isObj(r.sound) ? r.sound : {} } : null;
+}
+export function setRecording(piece, r) { piece.studio = { ...piece.studio }; if (r) piece.studio.synth = { ...piece.studio.synth, ...r }; else delete piece.studio.synth; }
+// its notes as BLN-1's loop has them (amb.c's syn_ev): [step, note | 0x80 let go], those let go first; and back
+export const REC_NOTES = 48;
+const around = (bars, steps) => [16, 32, 64].find((n) => n >= Math.max(bars * 16, ...steps.map((s) => s + 1)));
+export function recEvents({ bars, notes }) {
+  const some = notes.slice(0, REC_NOTES), len = around(bars, some.map((n) => n[0]));
+  return [...some.map(([s, l, n]) => [(s + Math.min(l, len)) % len, n | 0x80]), ...some.map(([s, , n]) => [s, n])];
+}
+export function recNotes(bars, events) {
+  const len = around(bars, events.map((e) => e[0])), used = new Set();
+  return events.flatMap(([s, n], i) => {
+    if (n & 0x80) return [];
+    let best = -1, far = len + 1;
+    events.forEach(([t, m], j) => { const d = (t - s + len - 1) % len + 1; if (m === (n | 0x80) && !used.has(j) && d < far && j !== i) { best = j; far = d; } });
+    if (best >= 0) used.add(best);
+    return [[s, best < 0 ? 1 : far, n]];
+  }).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
 }
 
 // the formats a set can be written in for an older BLN-1 (an FM-1 not updated, the release emulator): today's values
@@ -209,8 +255,15 @@ export function noiseHome(piece) {
   return { hits, pat, fade };
 }
 
-// the set's bytes (a SET of today's format, or an older one canWrite takes); StudioError "name" / "size" / "format"
-export function saveSet(set, format = FORMAT) {
+// the set's bytes (a SET of today's format, or an older one canWrite takes), all of it, for the disk; StudioError "name" /
+// "format". For the FM-1: without the Studio's own, and no bigger than it stores ("size")
+export const saveSet = (set, format = FORMAT) => write(set, format, studioChunk(set));
+export function forFm1(set, format = FORMAT) {
+  const out = write(set, format, []);
+  if (out.length > FRAME) throw new StudioError("size", `Too big for the FM-1 (${out.length} bytes; 16,128 at most).`);
+  return out;
+}
+function write(set, format, studio) {
   if (!canWrite(format)) throw new StudioError("format", `This BLN Studio writes formats ${OLDEST} to ${FORMAT}, not ${format}: update the FM-1.`);
   const npar = format === FORMAT ? NPAR : LIFT[format];
   const cut = (par, isPiece) => { const q = par.slice(0, npar); if (isPiece && format < 47 && q[PAR.DRUM_PLAY] > 1) q[PAR.DRUM_PLAY] = 1; return q; };
@@ -230,9 +283,8 @@ export function saveSet(set, format = FORMAT) {
   set.pieces.forEach((p, k) => chunks.push({ ...p.chunk, kind: FULL, index: k, par: cut(p.par, true),
     name: field(p.name, `Piece ${k + 1}'s name`) }));
   set.pieces.forEach((p, k) => { if (p.cues) chunks.push({ ...p.cues, index: k }); });
-  chunks.push(...set.other);
+  chunks.push(...set.other, ...studio);
   const out = build({ header: { format, kind: SET, npieces: n, flags: set.flags & 1, rsv: [0, 0] }, chunks });
-  if (out.length > FRAME) throw new StudioError("size", `Too big for the FM-1 (${out.length} bytes; 16,128 at most).`);
   parse(out);
   return out;
 }
@@ -358,24 +410,11 @@ export function setSirenKnob(set, s, k, v) {
 export const sirenText = (s, k, v) => { const kn = T.sirens[s].knobs[k]; return kn.text ? kn.text[v - kn.lo] ?? String(v) : String(v); };
 
 // ---------------------------------------------------------------- storage: what the FM-1 would hold
-// list: the device's LIST ([{ kind, index, length, pieces, name }], or null: not connected), plan: { slot: bytes } the
-// sets to be sent. -> { frames: [ "work" | "set" | "new" | "prep" | "free" ] (17), used, free, fits, sets: 8 slots
-// [{ index, name, length, incoming }], advice: [text] }
-export function storage(list, plan = {}) {
-  const sets = Array.from({ length: NSETS }, (_, i) => ({ index: i, name: "", length: 0, incoming: 0 }));
-  for (const e of list || []) if (e.kind === SET && e.index < NSETS) Object.assign(sets[e.index], { name: e.name, length: e.length });
-  for (const [k, n] of Object.entries(plan)) sets[+k].incoming = n;
-  const frames = ["work"];
-  for (const s of sets) if (s.incoming) frames.push(s.length ? "set" : "new"); else if (s.length) frames.push("set");
-  while (frames.length < FRAMES - PREP) frames.push("free");
-  frames.push("prep", "prep");
-  const used = frames.filter((f) => f === "work" || f === "set" || f === "new").length, free = FRAMES - PREP - used;
-  const advice = [];
-  const big = sets.filter((s) => (s.incoming || s.length) > FRAME * 0.8);
-  for (const s of big) advice.push(`Set ${s.index + 1} is ${Math.round((s.incoming || s.length) / FRAME * 100)}% of its 16 KB: one more piece may not fit.`);
-  if (!list) advice.push("Not connected: the FM-1's own sets are not shown. Connect it over USB to see them.");
-  advice.push(`${free} of ${FRAMES} frames stay free for sound kits (16 KB each) once samples arrive; 2 are always kept erased for safe writes.`);
-  return { frames, used, free, fits: sets.every((s) => (s.incoming || s.length) <= FRAME), sets, advice };
+// 17 frames of 16 KB: its pieces, a frame for each set (waiting: those not there yet), 2 kept erased
+// -> { frames: [ "work" | "set" | "new" | "prep" | "free" ] (17), free (KB) }
+export function storage(sets, waiting = 0) {
+  const free = FRAMES - PREP - 1 - sets, of = (n, what) => Array(n).fill(what);
+  return { frames: ["work", ...of(sets - waiting, "set"), ...of(waiting, "new"), ...of(free, "free"), ...of(PREP, "prep")], free: free * 16 };
 }
 
 // ---------------------------------------------------------------- the library
@@ -385,10 +424,47 @@ export function newItem(bytes, origin, name = null) {
   return { id: `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: name ?? (set.name || "Untitled"),
     kind: "set", bytes, origin, made: Date.now(), versions: [] };
 }
-export function fork(item, newName) {
-  const set = openSet(item.bytes);
-  set.name = newName;
-  return { ...newItem(saveSet(set), `forked from ${item.name}`, newName) };
+// a set's bytes with another name (12 characters at most: fitName)
+export function renamed(bytes, name) { const set = openSet(bytes); set.name = name; return saveSet(set); }
+// a set to start from: like's, with one song, every value where BLN-1 starts it
+export function freshSet(like, name) {
+  const set = openSet(like), p = set.pieces[0];
+  Object.assign(p, { name: "Song 1", par: T.params.map((q) => q.def), cues: null, studio: {} });
+  Object.assign(p.chunk, { recipe: 0, pings_ok: 0 });
+  setPar(p, PAR.TEMPO, 130); setMode(p, p.par[PAR.MODE]);
+  if (set.glob) set.glob.sir = T.sirens.flatMap((q) => q.knobs.map((k) => k.def));
+  Object.assign(set, { name, pieces: [p], other: [], studio: {} });
+  return saveSet(set);
+}
+// before a Sync (Ugo, 2026-12-27: "a consistency check of a given session before syncing to fm1"): a set as the FM-1 will
+// get it, in format f; its own is reads; takes(bytes): BLN-1's own answer to it (< 0: refused). -> { bytes, wrong: [text] (it can't go),
+// left: [text] (what won't be the same there) }
+export function checkSet(bytes, f, takes = () => 0, reads = f) {
+  let set;
+  try { set = openSet(bytes); } catch (e) {
+    // (one read from the FM-1 that this app can't open goes back as it is, unless that FM-1 couldn't read it)
+    if (e.code === "recipe" || (e.code === "format" && parse(bytes).header.format <= reads)) return { bytes, wrong: [], left: ["can't be checked here: it goes as it is"] };
+    return { bytes, wrong: [e.message], left: [] };
+  }
+  const song = (p, k) => p.name || `song ${k + 1}`, left = [];
+  set.pieces.forEach((p, k) => {
+    const r = recording(p), n = p.par.filter((v, i) => v !== clamp(i, v)).length, more = Object.keys(p.studio).filter((x) => x !== "synth");
+    if (r) left.push(`${song(p, k)}: its synth recording (${r.notes.length} note${r.notes.length > 1 ? "s" : ""})`);
+    if (more.length) left.push(`${song(p, k)}: ${more.join(", ")}`);
+    if (n) left.push(`${song(p, k)}: ${n} value${n > 1 ? "s" : ""} past the range, set to its end`);
+  });
+  left.push(...losses(set, f));
+  try {
+    const out = forFm1(set, f), rc = takes(out);
+    if (fingerprint(out, f) !== fingerprint(bytes, f)) return { bytes: out, wrong: ["It doesn't read back as it was written."], left };
+    return { bytes: out, wrong: rc < 0 ? [`BLN-1 refuses it (${rc}).`] : [], left };
+  } catch (e) { return { bytes, wrong: [e.message], left }; }
+}
+// what makes two sets the same one to the FM-1 (written in format f): the names, every value, the cues. Not when or by
+// what it was saved
+export function fingerprint(bytes, f = FORMAT) {
+  const s = openSet(f === FORMAT ? bytes : saveSet(openSet(bytes), f));
+  return JSON.stringify([s.name, s.pieces.map((p) => [p.name, p.par, p.chunk.pool, p.cues && { ...p.cues, index: 0 }]), s.glob && s.glob.sir]);
 }
 // a new version: the old bytes kept (the last 20)
 export function commit(item, bytes) {
@@ -399,4 +475,13 @@ export function fitName(text) {
   let t = (text || "").replace(/[^A-Za-z0-9 .\-'&!?/+#():,_]/g, "").trim().slice(0, 12);
   while (t) { try { if (nameFits(nameField(t)) >= 0) return t; } catch (_) { /* shorter */ } t = t.slice(0, -1).trim(); }
   return "Untitled";
+}
+// the same, not one of those taken: "Freitag", "Freitag 2", ..
+export function freeName(text, taken) {
+  const name = fitName(text);
+  if (!taken.includes(name)) return name;
+  for (let k = 2; ; k++) for (let n = 12; n >= 0; n--) {
+    const t = `${name.slice(0, n).trim()} ${k}`.trim();
+    if (fitName(t) === t) { if (taken.includes(t)) break; return t; }
+  }
 }

@@ -143,19 +143,56 @@ const back = M.openSet(old);
 ok(M.drumBars(back.pieces[0]) === 1 && M.stepState(back.pieces[0], 0, 0, 0) === 1, "read back: 1 bar, bar 1's steps");
 
 // ---------------------------------------------------------------------------------------------------- storage
-const st0 = M.storage(null, { 2: out.length });
-ok(st0.frames.length === 17 && st0.frames.filter((x) => x === "new").length === 1 && st0.frames.slice(-2).join() === "prep,prep" &&
-   st0.free === 13 && st0.fits, "storage: WORK, the set to send, 2 kept erased, 13 free");
-const st1 = M.storage([{ kind: 1, index: 0, length: 5000 }, { kind: 2, index: 0, length: 4000, name: "A" }, { kind: 2, index: 2, length: 15000, name: "B" }], { 2: 3000 });
-ok(st1.frames.filter((x) => x === "set").length === 2 && st1.free === 12 && st1.sets[2].incoming === 3000 && st1.advice.length === 1,
-   "storage: two stored, one replaced: 12 free");
-ok(!M.storage(null, { 0: M.FRAME + 1 }).fits, "storage: more than 16 KB doesn't fit");
+{
+  const n = (x, f) => x.frames.filter((q) => q === f).length, st0 = M.storage(0), st1 = M.storage(3, 1);
+  ok(st0.frames.length === 17 && st0.frames[0] === "work" && n(st0, "prep") === 2 && st0.free === 14 * 16, "storage: the pieces, 2 kept erased, 14 frames free");
+  ok(n(st1, "set") === 2 && n(st1, "new") === 1 && st1.free === 11 * 16 && M.storage(8, 8).free === 96, "storage: two sets there, one waiting; all 8 fit");
+}
 
-// ---------------------------------------------------------------------------------------------------- a fork
-const item = M.newItem(base, "ready-made");
-const fk = M.fork(item, "Mine");
-ok(fk.name === "Mine" && M.openSet(fk.bytes).name === "Mine" && fk.id !== item.id && M.commit(fk, out).versions.length === 1,
-   "a fork: its own name and id; a save keeps the version before");
+// ---------------------------------------------------------------------------------------------------- the library's sets
+{
+  const item = M.newItem(base, "ready-made"), mine = M.renamed(base, "Mine"), now = M.openSet(mine), sounds = (x) => JSON.stringify(x.pieces.map((p) => [p.name, p.par, p.chunk.pool, p.chunk.seed]));
+  ok(now.name === "Mine" && sounds(now) === sounds(M.openSet(base)), "renamed: the name and nothing else");
+  ok(M.commit(item, mine).versions.length === 1, "a save keeps the version before");
+  ok(M.freeName("Freitag", []) === "Freitag" && M.freeName("Freitag", ["Freitag", "Freitag 2"]) === "Freitag 3" && M.freeName("Morgengrauen", ["Morgengrauen"]) === "Morgengrau 2",
+    "a name taken: numbered, in what the FM-1 shows");
+  const again = M.saveSet(M.openSet(base)), other = M.openSet(base); other.pieces[0].par[M.PAR.TEMPO]++;
+  ok(M.fingerprint(base) === M.fingerprint(again) && M.fingerprint(base) !== M.fingerprint(mine) && M.fingerprint(base) !== M.fingerprint(M.saveSet(other)),
+    "the same set or not: by its names and values, not by its bytes");
+  ok(M.fingerprint(base, 46) === M.fingerprint(M.saveSet(M.openSet(base), 46), 46), "also as an older BLN-1 holds it");
+  const fresh = M.openSet(M.freshSet(base, "New set"));
+  ok(fresh.name === "New set" && fresh.pieces.length === 1 && fresh.pieces[0].par[M.PAR.TEMPO] === 130 && fresh.pieces[0].name === "Song 1", "a new set: one song, 130 BPM");
+}
+
+// ---------------------------------------------------------------------------------------------------- the Studio's own, and the check
+{
+  const q = M.openSet(base), rec = { bars: 2, notes: [[0, 4, 60], [0, 4, 67], [30, 4, 72]], sound: { voice: 2, cut: 71 } };
+  M.setRecording(q.pieces[1], rec); q.pieces[1].studio.later = { a: "é" }; q.studio.who = 1;
+  const file = M.saveSet(q), r = M.openSet(file), sent = M.forFm1(q);
+  ok(JSON.stringify(M.recording(r.pieces[1])) === JSON.stringify(rec) && !M.recording(r.pieces[0]), "the synth's recording: saved with its song, and back");
+  ok(r.pieces[1].studio.later.a === "é" && r.studio.who === 1 && r.other.length === 0, "what a later Studio adds is kept");
+  ok(!M.saveSet(M.openSet(base)).join().includes([...new TextEncoder().encode("STUD")].join()), "a song without: the file as before");
+  ok(String(sent) === String(M.forFm1(M.openSet(base))) && M.fingerprint(file) === M.fingerprint(base), "for the FM-1: without it, the same set");
+  ok(M.recording(M.openSet(M.renamed(file, "Mine")).pieces[1]) && !M.recording(M.openSet(M.freshSet(file, "New")).pieces[0]), "renamed or copied: with it; a new set: without");
+  const ev = M.recEvents(rec);
+  ok(ev.some(([s, n]) => s === 2 && n === (72 | 0x80)) && JSON.stringify(M.recNotes(2, ev)) === JSON.stringify(rec.notes), "its notes as BLN-1's loop has them, one held over the end too, and back");
+  ok(JSON.stringify(M.recNotes(1, M.recEvents({ bars: 1, notes: [[0, 16, 50], [3, 1, 50]] }))) !== "[]" && JSON.stringify(M.recNotes(1, M.recEvents({ bars: 1, notes: [[3, 16, 50]] }))) === "[[3,16,50]]", "a note held all round");
+  M.setRecording(q.pieces[2], { bars: 3, notes: [[99, 1, 1]] });
+  ok(M.recording(q.pieces[2]) === null, "one that can't be played: none");
+
+  const big = M.openSet(base); M.setRecording(big.pieces[0], { bars: 4, notes: Array.from({ length: 2000 }, (_, i) => [i % 64, 1, i % 128]) });
+  ok(M.saveSet(big).length > M.FRAME && M.checkSet(M.saveSet(big), M.FORMAT).wrong.length === 0, "bigger than the FM-1 stores on the disk only: fine");
+
+  const c = M.checkSet(file, M.FORMAT), clean = M.checkSet(base, M.FORMAT), hurt = base.slice(); hurt[700] ^= 1;
+  ok(!clean.wrong.length && !clean.left.length && String(clean.bytes) === String(sent), "the check: a set that is fine");
+  ok(!c.wrong.length && c.left.length === 2 && /its synth recording \(3 notes\)/.test(c.left[0]) && /later/.test(c.left[1]) && String(c.bytes) === String(sent), "what the FM-1 won't have is said, and not sent");
+  ok(M.checkSet(hurt, M.FORMAT).wrong.length === 1, "a damaged file: wrong");
+  ok(M.checkSet(base, M.FORMAT, () => -5).wrong.length === 1, "one BLN-1 refuses: wrong");
+  const far = M.openSet(base); far.pieces[0].par[M.PAR.TEMPO] = 9000;
+  ok(/1 value past/.test(M.checkSet(M.saveSet(far), M.FORMAT).left[0]), "a value past its range: said");
+  const long = M.openSet(base); long.other.push({ id: "XXXX", data: new Uint8Array(17000) });
+  ok(/Too big/.test(M.checkSet(M.saveSet(long), M.FORMAT).wrong[0]), "too big for the FM-1: wrong");
+}
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("studio: all ok");

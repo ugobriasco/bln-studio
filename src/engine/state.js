@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import * as N from "../studio/panel.js";
 
-function store() {
+export function store() {
   let version = 0;
   const subs = new Set();
   const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
@@ -19,13 +19,15 @@ export const st = {
   update: { step: "", version: "", error: "" },       // (the app's own: electron/update.js)
   msg: { text: "", err: false }, ask: null, readyFailed: false,
   // what's open: the library's item, the set, its piece; rev counts the edits
-  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], ready: [],
+  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], libDir: "", ready: [],
+  // the row chosen in the sidebar ({ at: "lib", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
+  sel: null, past: [],
   // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)
-  track: 0, bar: 0, page: { bass: 0, noise: 0, chord: 0 }, mute: new Set(), solo: -1, wrote: 0,
+  track: 0, bar: 0, page: { bass: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,
   // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
   sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,
   // the windows: open, where, which on top; the sound-keys window's key; the sidebars folded
-  open: { inst: false, fm1: false, keys: false }, pos: {}, order: [], key: 1, libFolded: false, evoFolded: false,
+  open: { inst: false, keys: false }, pos: {}, order: [], key: 1, evoFolded: false,
   // the panel: its page, the drum lane, the step or strip held open, the playing knobs, the keys down with the mouse
   pn: { page: "Form", lane: 0, step: -1, strip: "", v: N.liveDefaults(), remote: true, said: "", master: 44, down: new Set(), song: null },
   // the step playing; the chord of a Loop sounding
@@ -33,7 +35,9 @@ export const st = {
   // the emulator, as it last said
   emuOn: false, emuStarting: false, playing: false, emuBars: null, emuKeys: 0, emuRec: 0, btn: 0, emuView: "", emuFollows: false, masked: new Set(), frames: 0,
   // the FM-1: the device, what it holds, Live, the polling
-  dev: null, devText: "FM-1 not connected", devTone: "", list: null, work: null, sendSlot: 0, live: false, sent: null, linking: false,
+  dev: null, devText: "FM-1 not connected", devTone: "", work: null, live: false, sent: null, linking: false,
+  // its 8 slots (slots.js): as they are there, and as they will be after the next Sync (null: not read, or empty); the question it asks
+  slots: null, want: null, asking: null,
   devOp: 0, pollP: null, polling: false, remoteOk: null, remoteShown: false, fmStep: 0x80, fmT: 0,
 };
 export const piece = () => st.set && st.set.pieces[st.piece];

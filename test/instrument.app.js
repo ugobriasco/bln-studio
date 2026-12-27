@@ -6,6 +6,7 @@ import { HOST, need } from "./bln1.js";
 if (!need(HOST, "host/build_host.sh in bln-1")) process.exit(0);
 await run("instrument", { fm1: "wait 900\n" }, async ({ page, js, is, link, shot }) => {
   await page.click("#dev-connect");
+  await page.click("aside button >> text=Settings");   // (Live is there)
   await is(`!document.getElementById("live").disabled`, "Connect: the FM-1 answers", 15000);
   // (the FM-1 as itself, not the app's controls, which stopped it: dongle.app.js has those)
   await is("studio.fm.on && studio.mir.last", "it controls the app", 20000);

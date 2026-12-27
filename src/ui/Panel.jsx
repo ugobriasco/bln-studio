@@ -5,7 +5,7 @@ import { dongles } from "../engine/device.js";
 import { ctx, fourKnobs, heldName, inUse, keyDown, keyUp, leftKnobs, letGoHeld, octaveOf, padClick, padDown, padUp, pressOctave, showPage, turnPage } from "../engine/panel.js";
 import { toggleRemote } from "../engine/remote.js";
 import { piece, st, useStudio } from "../engine/state.js";
-import { openWindow } from "../engine/windows.js";
+import { showFm1 } from "../engine/side.js";
 import * as N from "../studio/panel.js";
 import { cn } from "./bits.jsx";
 import { Dial } from "./Knob.jsx";
@@ -42,7 +42,7 @@ function HwKnob({ name, id, k, big }) {
     <div data-turn={turn || undefined} className="flex min-w-0 flex-col items-center gap-px">
       <span className="font-display text-[9px] font-semibold leading-[1.3] tracking-[.1em] text-[#a8a6a0]">{name}</span>
       {!k ? <><div className={cn("size-(--s) rounded-full border-2 border-[#17181a] bg-[#1f2124] opacity-35", size)} /><span className={label}>·</span><span className={value}>&nbsp;</span></>
-        : k.go ? <><button type="button" title={k.help} aria-label={`${k.label}: ${k.help}`} onClick={() => openWindow(k.go)} className={cn("size-(--s) rounded-full border-2 border-dashed border-[#6b6e73] bg-[#1f2124] text-[16px]", size)}>▸</button><span className={label}>{k.label}</span><span className={value}>on the FM-1</span></>
+        : k.go ? <><button type="button" title={k.help} aria-label={`${k.label}: ${k.help}`} onClick={showFm1} className={cn("size-(--s) rounded-full border-2 border-dashed border-[#6b6e73] bg-[#1f2124] text-[16px]", size)}>▸</button><span className={label}>{k.label}</span><span className={value}>on the FM-1</span></>
         : <><Dial k={k} size={cn(size, turn && TURNED)} hardware /><span className={label}>{k.label}</span><span className={value}>{k.text(k.get())}</span></>}
     </div>
   );

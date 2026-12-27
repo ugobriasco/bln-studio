@@ -8,11 +8,13 @@ import { TRACKS, trackOff } from "./tracks.js";
 
 export const BIT = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
 // what else follows it: ready (it's on, its set in), off, said (what its screen tells a screen reader), did (what was done
-// on it since the last frame, once "follow" is posted)
-const hooks = { ready: [], off: [], said: [], did: [] };
+// on it since the last frame, once "follow" is posted), set (the open set is in, on the open song), song (it went on to that
+// one), syn (its Play synth's recording, or the synth's knobs, changed: synth.js)
+const hooks = { ready: [], off: [], said: [], did: [], set: [], song: [], syn: [] };
 export const whenEmu = (what, f) => { hooks[what].push(f); };
 
 let node = null, ac = null, starting = null, btnMask = 0, keyMask = 0, hearT = 0;
+let song = -1;                                     // (the one it plays)
 let loaded = null;                                 // (the answer to the last set sent)
 let wantPlay = false, pressT = 0;                  // (a press then a set loaded before PLAY's light came on: not pressed again, which would stop it)
 export const post = (m, transfer = []) => { if (node) node.port.postMessage(m, transfer); };
@@ -31,6 +33,8 @@ function heard(m) {
   if (m.bars !== undefined) st.emuBars = m.bars;
   if (m.said) for (const f of hooks.said) f(m.said);
   if (m.did) for (const f of hooks.did) f(m.did);
+  if (m.syn) for (const f of hooks.syn) f(m.syn);
+  if (m.song !== undefined && m.song !== song) { song = m.song; for (const f of hooks.song) f(song); }
   const on = !!(m.buttons >> BIT.PLAY & 1), rec = m.buttons >> BIT.REC & 1;
   st.btn = m.buttons;
   if (on === st.playing && rec === st.emuRec && m.keys === st.emuKeys) return;
@@ -90,7 +94,7 @@ function hearBytes() {
     else if (t.lane !== undefined) { if (!M.drumBars(p)) M.setDrumBars(p, 1); for (let b = 0; b < 4; b++) for (let i = 0; i < 16; i++) M.setStep(p, t.lane, b, i, 0); }
   });
   st.masked = new Set(was.flatMap((v, i) => (p.par[i] !== v ? [i] : [])));   // (what M and S changed there: not the set's)
-  return M.saveSet(s, format);
+  return M.forFm1(s, format);
 }
 async function hear() {
   if (!node || !st.set) return;
@@ -99,11 +103,13 @@ async function hear() {
   if (loaded) loaded(null);                        // (a newer set overtakes the one before)
   const done = new Promise((r) => { loaded = r; });
   post({ type: "setload", piece: st.piece, bytes: bytes.slice().buffer });
-  const rc = await done;
+  const on = st.piece, rc = await done;
   if (!node || rc === null) return;
   if (rc === -6 && format > M.OLDEST) { format--; await hear(); return; }   // (an older emulator: the format it reads)
-  if (rc < 0) say(`The emulator did not take it (${rc}).`, true);
-  else if (!st.playing && wantPlay && performance.now() - pressT > 800) press(BIT.PLAY);
+  if (rc < 0) { say(`The emulator did not take it (${rc}).`, true); return; }
+  song = on;
+  for (const f of hooks.set) f(on);
+  if (!st.playing && wantPlay && performance.now() - pressT > 800) press(BIT.PLAY);
 }
 export function hearSoon() { clearTimeout(hearT); hearT = setTimeout(hear, 350); }
 const unheard = (heard) => { if (!heard) hearSoon(); };

@@ -41,7 +41,7 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await page.click("#cr-slots >> text=Loop"); const n0 = await page.locator("#cr-slots span > button[aria-pressed]").count();
   await page.click("#cr-slots >> button[title='Add a chord']"); check(await page.locator("#cr-slots span > button[aria-pressed]").count() === n0 + 1, "a chord added to the Loop");
   await shot("instrument-chord"); await page.click("#rack-inst [data-close]");
-  await page.click("summary >> text=Settings"); await page.click("text=Sound keys");
+  await page.click("aside button >> text=Settings"); await page.click("text=Sound keys");
   const siren = page.locator("[data-siren='1'] [role=slider]").first(), s0 = await siren.getAttribute("aria-valuenow"); await siren.focus(); await page.keyboard.press(+s0 ? "ArrowDown" : "ArrowUp");
   check(await siren.getAttribute("aria-valuenow") !== s0, "a sound key's knob turned by the arrow keys"); await shot("sound-keys"); await page.click("#rack-keys [data-close]");
 
@@ -62,18 +62,73 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   const level = await js(`(async () => { const c = new OfflineAudioContext(1, 1, 44100); return c.sampleRate; })()`); check(level === 44100, "audio at the FM-1's rate");
   await shot("playing"); await page.click("#play"); await is("!studio.st.playing", "stopped"); await page.click("#emu-on"); await is("!studio.st.emuOn", "BLN-1 off");
 
-  // the library: saved, renamed, saved as a file, imported, deleted
-  await page.keyboard.press("Control+s"); await is("!studio.st.dirty && studio.st.lib.length === 1", "Ctrl+S: saved in the library");
-  await page.click("[aria-label='Rename the set']"); await page.fill("#ask input", "Test Nacht"); await page.keyboard.press("Enter"); await is(`studio.st.set.name === "Test Nacht"`, "the set renamed");
-  await page.click("#save"); await is(`studio.st.lib[0].name === "Test Nacht" && studio.st.lib[0].versions.length === 1`, "saved again: the version before kept");
-  const file = path.join(tmp, "out.bln1");
-  await app.evaluate(({ session }, to) => { session.defaultSession.once("will-download", (_, item) => item.setSavePath(to)); }, file);
-  await page.click("#download"); for (let i = 0; i < 50 && !fs.existsSync(file); i++) await sleep(100);
-  check(fs.existsSync(file) && fs.statSync(file).size > 1000, "saved as a .bln1 file");
+  // the library: the ready-made sets are in it; saved, renamed, copied, new, moved, deleted, undone
+  const names = () => js("studio.st.lib.map((x) => x.name).join()"), row = (n) => page.locator(`[data-drop^="row:"]`, { hasText: n }).first(), pick = (n) => row(n).locator("button").first().click({ position: { x: 12, y: 8 } });
+  const icon = async (n, what) => { await pick(n); await row(n).locator(`[aria-label="${what}"]`).click(); };
+  const READY = "Hauptraum,Morgengrauen,Berlin 1,Berlin 2";
+  const drag = async (from, to, dy = 0) => {
+    const a = await from.boundingBox(), b = await to.boundingBox();
+    await page.mouse.move(a.x + 40, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(a.x + 60, a.y + a.height / 2 + 8, { steps: 3 }); await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy, { steps: 5 });
+    await sleep(60); await shot("drag"); await page.mouse.up(); await sleep(60);
+  };
+  check(await names() === READY, "the ready-made sets are in the library");
+  await page.keyboard.press("Control+s"); await is("!studio.st.dirty && studio.st.lib[0].versions.length === 1 && studio.st.lib.length === 4", "Ctrl+S: saved in its place, the version before kept");
+  await row("Hauptraum").locator("button").first().dblclick({ position: { x: 12, y: 8 } }); await page.keyboard.type("Test Nacht"); await page.keyboard.press("Enter");
+  await is(`studio.st.set.name === "Test Nacht" && studio.st.lib[0].name === "Test Nacht" && !studio.st.dirty`, "a set renamed in its row, the open one with it");
+  await page.click("#undo"); check(await js("studio.st.set.name") === "Hauptraum" && await names() === READY, "Undo: its name before");
+  const q = await row("Berlin 1").boundingBox(); await page.mouse.dblclick(q.x + 165, q.y + 14); await sleep(80);
+  check(await page.locator("[aria-label=\"The set's name\"]").inputValue() === "Berlin 1" && await names() === READY, "double-clicked where an icon appears: renames, deletes nothing"); await page.keyboard.press("Escape");
+  check(await names() === READY && await page.locator("[aria-label=\"The set's name\"]").count() === 0, "Esc: as it was");
+  await pick("Berlin 1"); check(/124–142/.test(await row("Berlin 1").innerText()), "chosen: its BPM still there, beside the icons"); await shot("library");
+  await icon("Berlin 1", "Copy it"); check(await names() === "Hauptraum,Morgengrauen,Berlin 1,Berlin 1 2,Berlin 2" && await js("studio.M.openSet(studio.st.lib[3].bytes).name") === "Berlin 1 2", "copied, under a name of its own");
+  await page.click("aside >> text=New"); check((await names()).startsWith("New set,"), "a new set"); await icon("New set", "Open it in the grid"); check(await js(`studio.st.set.pieces.length === 1 && studio.st.set.name === "New set"`), "opened: one song");
+  await drag(row("Berlin 2"), row("Hauptraum"), -10); check(await names() === "New set,Berlin 2,Hauptraum,Morgengrauen,Berlin 1,Berlin 1 2", "dragged up: moved there");
+  await drag(row("New set"), row("Berlin 1 2"), 10); check(await names() === "Berlin 2,Hauptraum,Morgengrauen,Berlin 1,Berlin 1 2,New set", "and to the end");
+  await page.fill("#find", "klettern"); check(await page.locator(`[data-drop^="row:"]`).count() === 3, "Find: by a song too"); await page.fill("#find", "");
+  await icon("Morgengrauen", "Delete Morgengrauen"); check(!(await names()).includes("Morgengrauen"), "a ready-made set deleted"); await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000);
+  check(await names() === "Berlin 2,Hauptraum,Berlin 1,Berlin 1 2,New set", "the same sets, in the same order: the one deleted stays so");
+  await page.click("text=Restore ready-made sets"); check((await names()).endsWith("New set,Morgengrauen") && await page.locator("text=Restore ready-made sets").count() === 0, "restored");
+  await icon("Berlin 1 2", "Delete Berlin 1 2"); await icon("New set", "Delete New set");
+  for (const n of ["Morgengrauen", "Berlin 1", "Hauptraum"]) await icon(n, `Delete ${n}`);
+
+  // on the disk: a folder of .bln1 files, that one may change by hand
+  const dir = path.join(tmp, "library"), files = () => fs.readdirSync(dir).filter((x) => x.endsWith(".bln1")).sort().join(), again = async () => { await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000); };
+  check(files() === "Berlin 2.bln1" && await js("studio.st.libDir") === dir, "the library is files in a folder: one set, one file");
+  await icon("Berlin 2", "Copy it"); await sleep(200); check(files() === "Berlin 2 2.bln1,Berlin 2.bln1", "a copy: its own file");
+  fs.copyFileSync(path.join(ROOT, "public/sets/berlin-1.bln1"), path.join(dir, "From a friend.bln1")); fs.writeFileSync(path.join(dir, "notes.bln1"), "not a set"); fs.rmSync(path.join(dir, "Berlin 2 2.bln1")); fs.renameSync(path.join(dir, "Berlin 2.bln1"), path.join(dir, "Mine.bln1"));
+  await again(); check(await names() === "Berlin 1,Berlin 2" && files() === "From a friend.bln1,Mine.bln1,notes.bln1", "put there, taken away and renamed by hand: so in the app too, what isn't a set left alone");
+  fs.rmSync(path.join(dir, "notes.bln1")); await icon("Berlin 1", "Delete Berlin 1"); await sleep(200); check(files() === "Mine.bln1" && fs.readdirSync(path.join(dir, "Deleted")).some((x) => /Berlin 1/.test(x)), "deleted: kept in Deleted");
+  // the library from before the folder, in the page's IndexedDB
+  await js(`(async () => {
+    const wait = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), r = indexedDB.open("bln-studio", 1); r.onupgradeneeded = () => r.result.createObjectStore("items", { keyPath: "id" });
+    const db = await wait(r), bytes = studio.st.ready[1].bytes, s = db.transaction("items", "readwrite").objectStore("items");
+    for (const [id, made] of [["i1", 1], ["i2", 2]]) await wait(s.put({ id, name: "Old " + made, kind: "set", bytes: studio.M.renamed(bytes, "Old " + made), origin: "forked", made, versions: [{ at: 5, bytes }] }));
+    db.close(); localStorage.removeItem("bln-library-moved");
+  })()`);
+  await again(); check(await names() === "Old 2,Old 1,Berlin 2" && files() === "Mine.bln1,Old 1.bln1,Old 2.bln1" && await js("studio.st.lib[0].versions.length") === 1, "the library from before is brought over, earlier versions too");
+  await icon("Old 1", "Delete Old 1"); await sleep(200); await again(); check(await names() === "Old 2,Berlin 2", "once: what's deleted since doesn't come back");
+  fs.rmSync(dir, { recursive: true }); await again(); check((await names()).startsWith("Hauptraum,") && files().split(",").length === 4, "the folder gone: the ready-made sets again"); await icon("Hauptraum", "Open it in the grid");
+
+
+  // a file: saved from the bar and from a row, imported, dropped
+  const file = path.join(tmp, "out.bln1"), saved = async (to, go) => { await app.evaluate(({ session }, p) => { session.defaultSession.once("will-download", (_, item) => item.setSavePath(p)); }, to); await go(); for (let i = 0; i < 50 && !fs.existsSync(to); i++) await sleep(100); return fs.existsSync(to) && fs.statSync(to).size > 1000; };
+  check(await saved(file, () => page.click("#download")), "saved as a .bln1 file"); check(await saved(path.join(tmp, "row.bln1"), () => icon("Berlin 1", "Save it as a .bln1 file")), "and from its row");
   await page.setInputFiles("#import", [file, path.join(ROOT, "public/sets/berlin-2.bln1"), path.join(ROOT, "package.json")]);
-  await is("studio.st.lib.length === 3", "two files imported at once"); await is("studio.st.msg.err && /package.json/.test(studio.st.msg.text)", "one that isn't a set: said");
-  await page.click("[aria-label='Delete Berlin 2']"); await page.click("#ask >> text=Delete >> nth=-1"); await is("studio.st.lib.length === 2", "deleted, once asked");
-  await page.reload(); await is("window.studio && studio.st.set && studio.st.lib.length === 2", "opened again: the library is there");
+  await is("studio.st.lib.length === 6", "two files imported at once"); await is("studio.st.msg.err && /package.json/.test(studio.st.msg.text)", "one that isn't a set: said");
+  await js(`(async () => { const d = new DataTransfer(); d.items.add(new File([studio.st.lib[3].bytes], "dropped.bln1")); document.querySelector("[data-drop=lib]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d })); })()`); await is("studio.st.lib.length === 7 && /dropped/.test(studio.st.lib[0].origin)", "a file dropped on the library");
+  await js("studio.st.dirty = true"); await icon("Berlin 1", "Open it in the grid"); await page.click("#ask >> text=Cancel"); check(await js("studio.st.dirty && studio.st.set.name !== 'Berlin 1'"), "changes not saved: opening another asks first"); await js("studio.st.dirty = false");
+
+  // the sidebar: its sections one under the other, folded, resized, kept
+  const tall = (k) => page.locator(`[data-size=${k}]`).evaluate((e) => Math.round(e.getBoundingClientRect().height)), gaps = () => js(`(() => { const r = [...document.querySelector("aside").children].filter((e) => e.offsetHeight > 8 && e.dataset.size !== "rest").map((e) => e.getBoundingClientRect()); return r.slice(1).every((x, i) => Math.abs(x.top - r[i].bottom) < 2); })()`);
+  const pull = async (name, dy) => { const b = await page.locator(`[aria-label="${name}"]`).boundingBox(); await page.mouse.move(b.x + 100, b.y + 3); await page.mouse.down(); await page.mouse.move(b.x + 100, b.y + 3 + dy, { steps: 4 }); await page.mouse.up(); await sleep(60); };
+  const head = (t) => page.click(`aside button[aria-expanded] >> text="${t}"`);
+  if (!await page.locator("[data-size=set]").count()) await head("Set");
+  check(await gaps(), "one stack, nothing between"); const l0 = await tall("lib"); await pull("Resize the library", -60); check(Math.abs(await tall("lib") - (l0 - 60)) < 3 && await gaps(), "the library made lower: the rest moves up");
+  await page.dblclick(`[aria-label="Resize the library"]`); check(Math.abs(await tall("lib") - l0) < 3, "double-clicked: its own height"); await pull("Resize the set's songs", -40);
+  await head("Library"); check(await page.locator("[data-size=lib]").count() === 0 && await gaps(), "the library folded"); const set0 = await tall("set"); await page.click("[title='Fold the sidebar']"); await shot("sidebar-folded");
+  await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000); check(await page.locator("[aria-label='Sidebar, folded']").count() === 1, "still folded"); await page.click("[aria-label='Open the sidebar']");
+  check(await tall("set") === set0 && await page.locator("[data-size=lib]").count() === 0, "and as it was laid out"); await head("Library");
+  await page.hover("[aria-label='About the library']"); check(await page.locator("[role=tooltip]").count() === 1, "a hint under the i"); await page.mouse.move(700, 300);
 
   // unsaved: closing asks; nothing else is let in or out
   check(await js(`navigator.permissions.query({ name: "midi", sysex: true }).then((p) => p.state)`) === "granted", "MIDI with SysEx allowed");

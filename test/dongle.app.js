@@ -108,6 +108,7 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
   await page.click("#pn-remote"); await sleep(400);
   const at = await js("studio.st.pn.page"); await fm("tap ENV"); check(await js("studio.st.pn.page") === at && await own("view", 1), "switched off: the FM-1's buttons are its own");
   await page.click("#pn-remote"); await is("studio.fm.on && studio.mir.last", "on again");
+  await page.click("aside button >> text=Settings");   // (Live is there)
   await page.click("#live"); await is("studio.st.live && !studio.fm.on && !studio.st.pn.remote", "Live: the FM-1 is the sound, not the controls");
   await page.click("#pn-remote"); await is("!studio.st.live && studio.fm.on", "and the controls again: Live off");
 });

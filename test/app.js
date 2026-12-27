@@ -19,13 +19,14 @@ const FAKE = () => {
   const ls = new Set();
   const input = { id: "in", name: "FM-1", state: "connected", open: async () => {}, addEventListener: (t, f) => ls.add(f), removeEventListener: (t, f) => ls.delete(f) };
   const output = { id: "out", name: "FM-1", state: "connected", open: async () => {}, send: (b) => window.__sx(Array.from(b)) };
-  navigator.requestMIDIAccess = async (o) => ({ sysex: !!(o && o.sysex), inputs: new Map([["in", input]]), outputs: new Map([["out", output]]), onstatechange: null });
+  const access = { inputs: new Map([["in", input]]), outputs: new Map([["out", output]]), onstatechange: null };
+  navigator.requestMIDIAccess = async () => access;
   window.__in = (b) => { const ev = { data: new Uint8Array(b), target: input }; ls.forEach((f) => f(ev)); };
 };
 
 export async function run(name, { fm1 }, body) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bln-studio-")), errors = [];
-  const env = { ...process.env, BLN_DEV_URL: "" };
+  const env = { ...process.env, BLN_DEV_URL: "", BLN_LIBRARY: path.join(tmp, "library") };
   delete env.NODE_OPTIONS;
   const app = await _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), `--user-data-dir=${tmp}/data`, ROOT], env });
   const page = await app.firstWindow();

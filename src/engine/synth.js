@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The Play synth's recording, kept with its song (Ugo, 2026-12-27; model.js's recording). It is made in the emulator, by
+// REC on a Play page, which tells what it has once a pass is done (web_syn in bln-1's web/emu/amb_web.c). Here it goes into
+// the song it was made on, and each song's own is put in as the emulator goes to that song, with the synth's sound.
+import * as M from "../studio/model.js";
+import * as N from "../studio/panel.js";
+import { post, whenEmu } from "./emulator.js";
+import { synth } from "./panel.js";
+import { edited, piece, say, st, whenOpened } from "./state.js";
+
+const KNOBS = ["voice", "cut", "res", "sdrive", "crush", "level", "sync", "loop", "filt", "env", "att", "dec", "sus", "rel"], HEAD = 2 + KNOBS.length;   // (amb.h's EN_SY_*)
+let own = null, id = 0;                            // (the song whose recording is in: { p, id, events })
+const clampLive = (k, v) => { const d = N.LIVE[k]; return Number.isFinite(v) ? Math.max(d.lo, Math.min(d.hi, Math.round(v))) : st.pn.v[k]; };
+const soundOf = (r) => Object.fromEntries(KNOBS.map((k) => [k, k === "loop" ? Math.log2(r.bars) : clampLive(k, r.sound[k])]));
+
+function putIn(p) {
+  const r = M.recording(p), sound = r ? soundOf(r) : null, events = r ? M.recEvents(r) : [];
+  id = id % 255 + 1;
+  own = { p, id, events: String(events) };
+  const b = Uint8Array.from([id, events.length, ...KNOBS.map((k) => (sound ? sound[k] : 0)), ...events.flat()]);
+  if (sound) { Object.assign(st.pn.v, sound); Object.assign(synth.known, sound); }
+  post({ type: "synput", id, knobs: !!sound, bytes: b.buffer }, [b.buffer]);
+}
+const goTo = (k) => { const p = st.set && st.set.pieces[k]; if (!own || own.p !== p) putIn(p); };
+whenEmu("set", goTo); whenEmu("song", goTo);
+whenEmu("off", () => { own = null; });
+whenEmu("syn", (b) => {
+  if (!own || b[0] !== own.id || !own.p || !st.set || !st.set.pieces.includes(own.p)) return;
+  const p = own.p, was = M.recording(p), sound = Object.fromEntries(KNOBS.map((k, i) => [k, b[2 + i]])), bars = 1 << sound.loop;
+  const events = Array.from({ length: b[1] }, (_, i) => [b[HEAD + 2 * i], b[HEAD + 2 * i + 1]]), same = String(events) === own.events;
+  own.events = String(events);
+  if (!events.length) { if (was) { M.setRecording(p, null); edited(true); say("The synth's recording is gone. Not saved yet."); } return; }
+  const notes = same && was ? was.notes : M.recNotes(bars, events);
+  M.setRecording(p, { bars, notes, sound: { ...(was ? was.sound : {}), ...sound } });
+  if (JSON.stringify(was) === JSON.stringify(M.recording(p))) return;
+  edited(true);
+  if (!same) say(`Recorded: ${notes.length} synth note${notes.length > 1 ? "s" : ""}, kept with the song. Save keeps them.`);
+});
+// (the emulator off, or a moment before the set is in it: the panel shows the song's own sound)
+whenOpened(() => { const r = M.recording(piece()); if (r) Object.assign(st.pn.v, soundOf(r)); });
+
+export function dropRecording(p) {
+  M.setRecording(p, null);
+  if (own && own.p === p) putIn(p);
+  edited(true); say("The synth's recording is deleted. Not saved yet.");
+}

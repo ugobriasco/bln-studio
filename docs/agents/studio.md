@@ -5,9 +5,8 @@ packaged app holds only `dist/`, `electron/` and `LICENSE`.
 
 ## Files
 
-- `electron/main.js`: the window. Serves `dist/` from `app://studio/` (so IndexedDB has one origin, and the worklet and
-  wasm load as on a site), with a CSP. No Node in the page; `preload.cjs` gives it the
-  update's state and the restart, nothing else. Only the `midi` and `midiSysex` permissions
+- `electron/main.js`: the window. Serves `dist/` from `app://studio/` (so the worklet and wasm load as on a site), with a CSP. No Node in the page; `preload.cjs` gives it the
+  library's folder and the update's state and restart, nothing else. Only the `midi` and `midiSysex` permissions
   are granted; links open in the browser only for the hosts in `OUT`. Single instance (one library, one FM-1).
   - Don't `await app.whenReady()` at the top level: in an ES module main it deadlocks.
   - `backgroundThrottling: false`: the FM-1 is polled every 40 ms, also from behind another app.
@@ -43,7 +42,47 @@ bln-1's `docs/agents/studio.md`. Here:
 
 ## Library
 
-IndexedDB `bln-studio` in the app's user data folder. `npm run dev` runs on another origin, so its library is separate.
+Ugo, 2026-12-27: "studio should save sets, songs etc.. in disk memory of the computer". A folder of `.bln1` files,
+`Music/BLN Studio` (`BLN Studio dev` for `npm run dev`; `BLN_LIBRARY` for another, as the tests do). Not `Documents`: macOS guards
+it, and would ask again after each update of an app without a developer certificate.
+
+- `electron/library.js` (Node only) reads and writes it, `preload.cjs`'s `window.disk` passes it on. Writes are synchronous on purpose:
+  quitting can't cut one short. `library.json` holds the order, ids, origins, versions and which ready-made sets were put in (`had`).
+- What's done in the folder by hand counts at the next start, not while the app runs.
+- Before, the library was in the page's IndexedDB. `before()` in `src/engine/library.js` brings it over once (`localStorage`
+  `bln-library-moved`) and leaves the old one as it was.
+- Each ready-made set goes in once, as a set like any other (Ugo, 2026-12-27: "ready made sets can also be crud"); one deleted stays
+  away until "Restore ready-made sets".
+- Items are never changed in place: `keep()` writes those that are new objects. `act()` is the way to change the library or the
+  slots, so Undo works; saving the open set isn't undone (`save` puts it in every step of `st.past`).
+
+## The sidebar and the FM-1's slots
+
+Ugo, 2026-12-27, from a mock he approved: all of it in the sidebar; one stack hanging from the top; the FM-1's part has only Sync
+and Clear, or Connect. Loading a set is left to the FM-1's Set page.
+
+- `src/engine/slots.js`: `st.slots` is what the FM-1 holds, `st.want` what it will hold. Sync goes one way, to the FM-1.
+  Two sets are the same by `M.fingerprint` (names and values, in the format the FM-1 reads), not by their bytes.
+- Which library set a slot belongs to isn't stored on the FM-1: `homeOf` finds it by content, also among a set's earlier
+  `versions`. That is how a slot is known to be older than the library, and why a rename makes a version.
+- `sync()` in `device.js`: one set goes by COMMIT, several by RESTORE (one GLO; the FM-1's screen says "RESTORE BACKUP?"), an
+  emptied slot by DELETE (a GLO each). It reads the slots it is about to change first, and stops if they changed meanwhile.
+- `src/engine/drag.js` is pointer events, not HTML5 drag and drop: `data-drop` says what a place takes. `side.js` is the layout.
+
+- Before anything is written, `check.js` checks every set to be sent (Ugo, 2026-12-27: "Important is that we do a consistency
+  check of a given session before syncing to fm1"): `M.checkSet` (it opens, fits, reads back the same, values in range, what is
+  lost), then a second, silent `amb.wasm` loads it, so the firmware itself answers. One wrong set stops the whole Sync; what
+  the FM-1 won't have is listed and asked. A new key in the Studio's own part (below) needs its line in `checkSet`.
+
+## What only the Studio keeps
+
+Ugo, 2026-12-27: "Studio should save songs only in the local machine. Porting sets into fm-1 will be handled afterwards".
+
+- A `.bln1` has one more chunk, `STUD`, JSON: `{ v: 1, songs: [{ .. }] }`, a song's as `piece.studio` (`model.js`). BLN-1 and older
+  Studios skip or keep a chunk they don't know, so the files stay `.bln1`. Unknown keys are kept.
+- `M.saveSet` writes it (the disk, no size limit), `M.forFm1` doesn't (the FM-1, the emulator, at most a frame). `fingerprint` ignores it.
+- `synth`: the Play synth's recording and its sound. Made in the emulator: `synth.js` takes it from the worklet's `syn` and puts a
+  song's own in (`synput`) as the emulator goes to that song. bln-1's `docs/agents/play-synth.md` has the other side. At most 48 notes play.
 
 ## Sync
 
@@ -58,8 +97,8 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 
 `npm test` = lint, build, then `test/`:
 
-- `model.test.js`, `panel.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
-- `*.app.js`: the real app driven by Playwright. `ui` alone; `dongle`, `live`, `instrument` against bln-1's host
+- `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
+- `*.app.js`: the real app driven by Playwright. `ui` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 
 The FM-1 parts need a bln-1 checkout at `../bln-1` (or `BLN1=path`) with `build/host/amb_host_bln` (`host/build_host.sh`

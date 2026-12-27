@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// BLN Studio's window. The page (dist/, built by Vite) is served from app://studio, so its library (IndexedDB) has one home
-// and the emulator's worklet and wasm load as on a site. The page talks to
-// nothing but the FM-1: Web MIDI is the only thing allowed. The app itself asks GitHub for a newer build (update.js).
+// BLN Studio's window. The page (dist/, built by Vite) is served from app://studio, so the emulator's worklet
+// and wasm load as on a site. The page talks to nothing but the FM-1: Web MIDI is the only thing allowed. Its library is a
+// folder on the disk (library.js). The app itself asks GitHub for a newer build (update.js).
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from "electron";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { library } from "./library.js";
 import { updater } from "./update.js";
 
 const DIST = path.join(import.meta.dirname, "..", "dist"), DEV = !app.isPackaged && process.env.BLN_DEV_URL, HOME = DEV || "app://studio/";
@@ -43,6 +44,21 @@ async function checkNow() {                         // (from the menu: always an
   if (error) return show("The update didn't work.", error);
   if (step !== "ready") return show("BLN Studio is up to date.", `Version ${app.getVersion()}`);
   if ((await show(`BLN Studio ${version} is ready.`, "Restart now, or it installs when you quit.", ["Restart", "Later"])).response === 0) restart();
+}
+
+// The library's folder: Music/BLN Studio. (Not Documents: macOS would ask for leave, again after each update, as the app
+// isn't signed by a developer it knows.) BLN_LIBRARY: another, for the tests. Its errors go back as { error }
+function libraryDir() {
+  if (process.env.BLN_LIBRARY) return process.env.BLN_LIBRARY;
+  let music;
+  try { music = app.getPath("music"); } catch { music = app.getPath("home"); }
+  return path.join(music, DEV ? "BLN Studio dev" : "BLN Studio");
+}
+function openLibrary() {
+  const lib = library(libraryDir()), answer = (what, f) => ipcMain.handle(what, (_, x) => { try { return { ok: f(x) }; } catch (e) { return { error: e.message }; } });
+  answer("library-load", () => ({ ...lib.load(), dir: lib.dir }));
+  answer("library-write", (change) => lib.write(change));
+  ipcMain.on("library-show", () => shell.openPath(lib.dir));
 }
 
 const openOut = (url) => { if (OUT.some((x) => url.startsWith(x))) shell.openExternal(url); };
@@ -83,6 +99,7 @@ else {
     ipcMain.on("update-ask", (e) => { if (up) e.sender.send("update", up.state()); });
     ipcMain.on("update-restart", restart);
     ipcMain.on("update-token", async (_, text) => { if (!up || typeof text !== "string") return; await up.check(); up.setToken(text.trim()); checkNow(); });
+    openLibrary();
     open();
     startUpdates();
   });

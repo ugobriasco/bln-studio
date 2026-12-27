@@ -195,8 +195,8 @@ const OWN = {                                     // the knobs that are not one 
   Walk: { Walk: (c) => walkKnob(c) },
   Set: {
     Transition: (c) => glob(c, "Transition", "A set's hand-over: LP, Segue or Mix", ["LP", "Segue", "Mix", "Mix 4", "Mix 16"], () => c.set.glob.trans, (v) => { c.set.glob.trans = v; }),
-    Store: () => ({ label: "Store", help: "The FM-1's own sets: send this one there", go: "fm1" }),
-    Load: () => ({ label: "Load", help: "The FM-1's own sets: load or read one", go: "fm1" }) },
+    Store: () => ({ label: "Store", help: "The FM-1's own sets, in the sidebar: drag one there", go: "fm1" }),
+    Load: () => ({ label: "Load", help: "The FM-1's own sets, in the sidebar. Load one on the FM-1 itself: its Set page", go: "fm1" }) },
   Setup: {
     Tune: (c) => everyPiece(c, P("Tune"), "Tune", "Fine tuning, in cents, for every song"),
     MIDI: (c) => everyPiece(c, T.params.find((q) => q.at.some((a) => a[0] === "Setup" && a[1] === "MIDI")).i, "MIDI", "Sync: follow a clock. Out: send"),

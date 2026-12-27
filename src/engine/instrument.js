@@ -49,7 +49,7 @@ let sources = { lib: null, ready: null, list: [] };
 export function copySources() {
   if (sources.lib !== st.lib || sources.ready !== st.ready) {
     const list = [];
-    for (const it of [...st.ready, ...st.lib]) {
+    for (const it of [...st.lib, ...st.ready.filter((r) => !st.lib.some((x) => x.id === r.id))]) {
       try { M.openSet(it.bytes).pieces.forEach((pc, k) => list.push({ label: `${pc.name || "piece " + (k + 1)} (${it.name})`, par: pc.par })); } catch { /* a set this app can't open has none to give */ }
     }
     sources = { lib: st.lib, ready: st.ready, list };

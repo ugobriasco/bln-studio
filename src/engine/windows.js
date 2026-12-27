@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The windows (an instrument's, the FM-1's, the sound keys'): not modal, so the lanes stay in sight and in use (Ugo,
+// The windows (an instrument's, the sound keys'): not modal, so the lanes stay in sight and in use (Ugo,
 // 2026-12-15). ui/Win.jsx draws them, moves them and keeps where they were (st.pos).
 import { bump, st } from "./state.js";
 
