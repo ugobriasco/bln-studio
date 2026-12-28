@@ -20,6 +20,11 @@ export function writtenCells(p, tr) {
   });
 }
 export const bassCells = (p) => (isWritten(p, "Bass") ? writtenCells(p, "Bass") : M.bassHome(p, st.page.bass).cells);
+export function homeNotes(p) {                    // BLN-1's own bass bar, as M.noteList has yours
+  const out = [];
+  M.bassHome(p, st.page.bass).cells.forEach((c, s) => { if (c.attack) out.push({ s, len: 1, b: M.NOTE_ROOT + c.semi }); else if (c.tie && out.length) out[out.length - 1].len++; });
+  return out;
+}
 export function strikeCells(p) {
   if (isWritten(p, "Chord")) return writtenCells(p, "Chord");
   const m = M.chordStabs(p);
@@ -38,22 +43,10 @@ export function writeHome(p, tr) {                 // the picture on the lane be
   st.wrote = performance.now();
   edited();
 }
-const justWrote = () => performance.now() - st.wrote < 400;   // (a double-click on a grey bar: its second press isn't a note)
+export const justWrote = () => performance.now() - st.wrote < 400;   // (a double-click on a grey bar: its second press isn't a note)
 export const clearNotes = (tr) => { M.clearNotes(piece(), tr); edited(); };
 
 function clearTies(p, tr, s) { for (let k = s; k < 16 * barsOf(p, tr) && value(p, tr, k) === M.NOTE_TIE; k++) M.setNoteStep(p, tr, k, 0); }
-export function clickBass(p, s) {
-  if (!M.hasNotes()) return;
-  if (!isWritten(p, "Bass")) { writeHome(p, "Bass"); return; }
-  if (justWrote()) return;
-  s += from(p, "Bass");
-  if (value(p, "Bass", s)) {
-    let a = s;
-    while (a > 0 && value(p, "Bass", a) === M.NOTE_TIE) a--;
-    M.setNoteStep(p, "Bass", a, 0); clearTies(p, "Bass", a + 1);
-  } else M.setNoteStep(p, "Bass", s, M.NOTE_ROOT + st.lastSemi);
-  edited();
-}
 export function clickStrike(p, s) {                // on, accent, off
   if (!M.hasNotes()) return;
   if (!isWritten(p, "Chord")) { writeHome(p, "Chord"); return; }
@@ -63,6 +56,12 @@ export function clickStrike(p, s) {                // on, accent, off
   edited();
 }
 
+// the note sounding on a cell of the roll, if any; its step counted from the bar shown (before it: less than 0)
+export function noteAt(p, tr, s, semi) {
+  if (!isWritten(p, tr)) return null;
+  const at = from(p, tr), n = M.noteList(p, tr).find((x) => at + s >= x.s && at + s < x.s + x.len);
+  return n && (n.b & 0x7f) - M.NOTE_ROOT === semi ? { s: n.s - at } : null;
+}
 // the roll: a press on a cell; true: a note was put there, and dragging holds it on
 export function pressRoll(p, tr, s, semi, accent) {
   if (tr === "Bass" && !isWritten(p, tr)) { if (M.hasNotes()) writeHome(p, tr); return false; }

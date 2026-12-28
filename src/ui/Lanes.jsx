@@ -7,7 +7,7 @@ import { canTake, clipById, takeClip, takeTip } from "../engine/clips.js";
 import { grab, useDrag } from "../engine/drag.js";
 import { chordChoices, chordPage, chordShown, soundingChord } from "../engine/chords.js";
 import { openInst, pickTrack } from "../engine/lanes.js";
-import { bassCells, clickBass, clickStrike, homeBars, from, isWritten, noiseCells, putNotes, strikeCells, writeHome } from "../engine/notes.js";
+import { clickStrike, homeBars, homeNotes, from, isWritten, justWrote, noiseCells, putNotes, strikeCells, writeHome } from "../engine/notes.js";
 import { dropRecording } from "../engine/synth.js";
 import { sendLive, showPage, toggleMute, toggleSolo } from "../engine/panel.js";
 import { bump, edited, piece, st, useStudio } from "../engine/state.js";
@@ -38,11 +38,6 @@ export function ChordSteps({ p, boxed }) {
 }
 export const NoiseSteps = ({ p, boxed }) => <StepGrid cells={noiseCells(p)} home boxed={boxed}
   title={(c, s) => `Noise, bar ${(st.page.noise & 1) + 1} step ${s + 1}: ${c.attack ? "a hit" : "rest"}. BLN-1 turns and nudges these each phrase.`} />;
-function BassSteps({ p }) {
-  const mine = isWritten(p, "Bass");
-  return <StepGrid cells={bassCells(p)} home={!mine} text={(c) => ivName(c.semi)} onPress={M.hasNotes() ? (s) => clickBass(p, s) : null}
-    title={(c, s) => `Bass, step ${s + 1}: ${c.attack ? ivName(c.semi) + (c.accent ? ", accent" : "") : c.tie ? "held" : "rest"}${mine ? "" : ". Density leaves some of these out. Click to write this bar."}`} />;
-}
 function DrumSteps({ p, t }) {
   const v = S16.map((s) => M.stepState(p, t.lane, st.bar, s));
   return <StepGrid cells={v.map((x) => ({ attack: x > 0, accent: x === 2, tie: false }))} title={(c, s) => `${t.name} bar ${st.bar + 1} step ${s + 1}: ${["off", "on", "accent"][v[s]]}`}
@@ -50,37 +45,43 @@ function DrumSteps({ p, t }) {
 }
 
 // written notes as bars, a note and its holds. An empty step clicked: a note (the last one played); a bar clicked: gone;
-// dragged: moved; its right edge: longer or shorter. None left: BLN-1 plays the part again. Of 2 or 4 bars, the one shown
+// dragged: moved; its right edge: longer or shorter, past the lane's end into the next bar. None left: BLN-1 plays the part
+// again. Of 2 or 4 bars, the one shown. The bass where nothing is written: BLN-1's own, grey, and the first press writes it
 function NoteBars({ p, tr }) {
-  const box = useRef(null), drag = useRef(null), [, redraw] = useState(0), at0 = from(p, tr), end = 16 * M.noteBars(p, tr);
-  const stepOf = (e) => { const r = box.current.getBoundingClientRect(); return at0 + Math.max(0, Math.min(15, Math.floor((e.clientX - r.left) / r.width * 16))); };
+  const box = useRef(null), drag = useRef(null), [, redraw] = useState(0), at0 = from(p, tr), end = 16 * M.noteBars(p, tr), home = !isWritten(p, tr);
+  const stepOf = (e, last = 15) => { const r = box.current.getBoundingClientRect(); return at0 + Math.max(0, Math.min(last, Math.floor((e.clientX - r.left) / r.width * 16))); };
+  // its right edge as shown, the gap after it too: easy to take on a note of one step
+  const edgeOf = (e, n) => { const r = box.current.getBoundingClientRect(), w = r.width / 16; return r.left + Math.min(16, n.s + n.len - at0) * w - e.clientX <= Math.min(14, .45 * w); };
   const down = (e) => {
-    if (e.button) return;
+    if (e.button || !M.hasNotes() || justWrote()) return;
+    if (home) writeHome(p, tr);
     const s = stepOf(e), all = M.noteList(p, tr), n = all.find((x) => s >= x.s && s < x.s + x.len);
+    if (!n && home) return;
     if (!n) { putNotes(p, tr, [...all, { s, len: 1, b: M.NOTE_ROOT + st.lastSemi }]); edited(); return; }
-    drag.current = { n, cur: n, rest: all.filter((x) => x !== n), at: s, edge: e.target.dataset.edge !== undefined, moved: false };
+    drag.current = { n, cur: n, rest: all.filter((x) => x !== n), at: s, edge: edgeOf(e, n), moved: home };   // (a grey note only clicked: written, not gone)
     box.current.setPointerCapture(e.pointerId);
   };
   const move = (e) => {
     const d = drag.current;
     if (!d) return;
-    const by = stepOf(e) - d.at, n = d.n;
-    const c = d.edge ? { ...n, len: Math.max(1, Math.min(end - n.s, n.len + by)) } : { ...n, s: Math.max(0, Math.min(end - n.len, n.s + by)) };
+    const to = stepOf(e, d.edge ? end - at0 - 1 : 15), by = to - d.at, n = d.n;
+    if (!by && d.cur === n) return;
+    const c = d.edge ? { ...n, len: Math.max(1, to + 1 - n.s) } : { ...n, s: Math.max(0, Math.min(end - n.len, n.s + by)) };
     if (c.s === d.cur.s && c.len === d.cur.len) return;
     d.moved = true; d.cur = c;
     putNotes(p, tr, [...d.rest.filter((x) => x.s + x.len <= c.s || x.s >= c.s + c.len), c]);
     redraw((x) => x + 1);
   };
   const up = () => { const d = drag.current; if (!d) return; drag.current = null; if (!d.moved) putNotes(p, tr, d.rest); edited(); };
-  const shown = M.noteList(p, tr).map((n) => ({ ...n, a: Math.max(0, n.s - at0), z: Math.min(16, n.s + n.len - at0) })).filter((n) => n.z > n.a);
+  const shown = (home ? homeNotes(p) : M.noteList(p, tr)).map((n) => ({ ...n, a: Math.max(0, n.s - at0), z: Math.min(16, n.s + n.len - at0) })).filter((n) => n.z > n.a);
   return (
-    <div ref={box} aria-label={`${tr}: your notes. Click a step: a note; click a note: gone; drag it to move it, its right edge to hold it longer`} data-notes={tr}
+    <div ref={box} aria-label={home ? `${tr}: BLN-1's notes. Click or drag one to write the bar` : `${tr}: your notes. Click a step: a note; click a note: gone; drag it to move it, its right edge to hold it longer`} data-notes={tr}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={(e) => e.stopPropagation()} className="grid h-full min-w-0 flex-1 touch-none grid-cols-16 items-center">
       {S16.map((s) => <span key={s} className={cn("row-start-1 justify-self-center rounded-full", s % 4 ? "size-[3px] bg-[#45443f]" : "size-[5px] bg-[#75726b]")} style={{ gridColumn: s + 1 }} />)}
       {shown.map((n) => { const name = ivName((n.b & 0x7f) - M.NOTE_ROOT); return (
-        <span key={n.s} title={`${name}, step ${n.s % 16 + 1}, ${n.len} step${n.len > 1 ? "s" : ""}`} style={{ gridColumn: `${n.a + 1} / span ${n.z - n.a}` }}
-          className={cn("relative z-[1] row-start-1 mx-0.5 flex h-[22px] cursor-grab items-center overflow-hidden rounded-[3px] bg-accent pl-1.5 font-display text-[11px] font-medium text-[#111]", n.b & M.NOTE_ACC && "shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
-          {name}<span data-edge="" className="absolute inset-y-0 right-0 w-[7px] cursor-ew-resize bg-white/15" /></span>); })}
+        <span key={n.s} data-step={home ? "home" : "on"} title={`${name}, step ${n.s % 16 + 1}, ${n.len} step${n.len > 1 ? "s" : ""}. ${home ? "Density leaves some of these out. Click to write this bar" : "Drag its right edge to hold it longer"}`} style={{ gridColumn: `${n.a + 1} / span ${n.z - n.a}` }}
+          className={cn("relative z-[1] row-start-1 mx-0.5 flex h-[22px] cursor-grab items-center overflow-hidden rounded-[3px] pl-1.5 font-display text-[11px] font-medium text-[#111]", home ? "bg-home" : "bg-accent", n.b & M.NOTE_ACC && "shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
+          {name}<span className="absolute inset-y-0 right-0 w-[min(12px,40%)] cursor-ew-resize bg-white/15" /></span>); })}
     </div>
   );
 }
@@ -101,7 +102,7 @@ function Lane({ p, t, k }) {
   if (t.lane !== undefined) return M.drumBars(p) ? <DrumSteps p={p} t={t} />
     : <Says hush={t.lane > 0} title="Write the drums yourself: 1 bar from a plain pattern" onClick={() => { M.setDrumBars(p, 1); edited(); }}>{t.lane ? "Click to write them" : "BLN-1 plays the drums. Click to write them"}</Says>;
   if (t.sound === 0) return <ChordSteps p={p} />;
-  if (t.sound === 2) return <BassSteps p={p} />;
+  if (t.sound === 2) return <NoteBars p={p} tr="Bass" />;
   if (t.sound === 5) return <NoiseSteps p={p} />;
   if (isWritten(p, "Pings")) return <NoteBars p={p} tr="Pings" />;
   return <Says title="Write the pings' notes yourself: a bar, from the chord's root" onClick={() => { if (M.hasNotes()) { writeHome(p, "Pings"); openInst(k); } }}>BLN-1 plays this part. Click to write it</Says>;

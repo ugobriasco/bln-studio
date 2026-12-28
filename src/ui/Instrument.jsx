@@ -7,7 +7,7 @@ import { addChord, addToWalk, changeBars, chordCells, CQ, CR, CX, holdNote, loop
 import { takesLive } from "../engine/device.js";
 import { copySound, copySources, instKnobs, instPage, play, recToggle, trackTitle } from "../engine/instrument.js";
 import { parKnob } from "../engine/knob.js";
-import { barsOf, bassCells, clearNotes, homeBars, isWritten, pressRoll, stretch, writtenCells } from "../engine/notes.js";
+import { barsOf, bassCells, clearNotes, homeBars, isWritten, noteAt, pressRoll, stretch, writtenCells } from "../engine/notes.js";
 import { showEvolution } from "../engine/side.js";
 import { bump, edited, piece, st, useStudio } from "../engine/state.js";
 import { instrumentOf, ivName, NOTE, PI, soundPages, TRACKS } from "../engine/tracks.js";
@@ -69,15 +69,30 @@ function Roll({ p, tr }) {
   let last = null;
   cells.forEach((c, s) => { if (c.attack) { last = c.semi; lit[s] = { semi: last, how: c.accent ? "accent" : "on" }; } else if (c.tie && last !== null) lit[s] = { semi: last, how: "tie" }; });
   const cellAt = (e) => { const c = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-semi]"); return c && e.currentTarget.contains(c) ? { s: +c.dataset.s, semi: +c.dataset.semi } : null; };
-  const down = (e) => { const c = cellAt(e); if (!c || e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); if (pressRoll(p, tr, c.s, c.semi, e.shiftKey)) drag.current = c; };
-  const move = (e) => { const d = drag.current, c = d && cellAt(e); if (c && c.semi === d.semi && c.s !== d.to) { d.to = c.s; stretch(p, tr, d.s, c.s); } };
-  const up = () => { drag.current = null; };
+  // a note already there: dragged, it is held up to the pointer; only clicked, it goes (on up, as till then it may be a drag)
+  const down = (e) => {
+    const c = cellAt(e);
+    if (!c || e.button) return;
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    const n = !e.shiftKey && noteAt(p, tr, c.s, c.semi);
+    if (n) drag.current = { s: n.s, semi: c.semi, to: c.s, click: c };
+    else if (pressRoll(p, tr, c.s, c.semi, e.shiftKey)) drag.current = { ...c, to: c.s };
+  };
+  // past the roll's right end: the next bar's steps, where there is one
+  const past = (e) => { const r = e.currentTarget.getBoundingClientRect(), w = (r.width - 34) / 16; return e.clientX > r.right ? 16 + Math.floor((e.clientX - r.right) / w) : null; };
+  const move = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const c = cellAt(e), to = past(e) ?? (c && c.semi === d.semi ? c.s : d.to);
+    if (to !== d.to) { d.to = to; d.click = null; stretch(p, tr, d.s, to); }
+  };
+  const up = (e) => { const d = drag.current; drag.current = null; if (d && d.click && e.type === "pointerup") pressRoll(p, tr, d.click.s, d.semi, false); };
   const tone = { on: home ? "bg-home" : "bg-note", accent: "bg-note shadow-[inset_0_0_0_2px_#c9b8a8]", tie: home ? "bg-hometie" : "bg-tie" };
   return (
     <div>
       <Row className="mb-2"><Cap><b className="font-semibold text-ink">Bar</b> · {home ? "BLN-1's groove, from the chord's root" : "from the chord's root"}</Cap><BarPager of={tr.toLowerCase()} bars={home ? homeBars(p, "bass") : barsOf(p, tr)} /><span className="flex-1" />
         <Btn disabled={!mine} title="Clear your notes: BLN-1 plays this part again" onClick={() => clearNotes(tr)}>BLN-1 plays it</Btn></Row>
-      <div id="nt-roll" aria-label="A bar, 16 steps: click a note, drag right to hold it, shift-click an accent" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="relative grid touch-none grid-cols-[34px_repeat(16,minmax(0,1fr))] gap-px">
+      <div id="nt-roll" aria-label="A bar, 16 steps: click: a note, or gone; drag right to hold it, shift-click an accent" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="relative grid touch-none grid-cols-[34px_repeat(16,minmax(0,1fr))] gap-px">
         {Array.from({ length: 25 }, (_, r) => 12 - r).flatMap((semi) => [
           <span key={semi} className={cn("pr-1 text-right text-[10px] leading-[15px] text-muted", semi % 12 === 0 && "text-accent")}>{ivName(semi)}</span>,
           ...S16.map((s) => <i key={`${semi}.${s}`} data-s={s} data-semi={semi} title={`${ivName(semi)}, step ${s + 1}${home ? ". BLN-1 plays this. Click to write the bar" : ""}`}

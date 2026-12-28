@@ -20,7 +20,20 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   const step = page.locator("[data-track=Rim] button[title^='Rim bar 1 step 3:']");
   await step.click(); await step.click(); check(await steps("Rim", "accent") === 1, "a step clicked twice: an accent");
   await step.click(); check(await steps("Rim", "accent") + await steps("Rim", "on") === 0, "three times: gone");
-  await page.click("[data-track=Bass] button[title^='Bass, step 5:']"); check(await js(`studio.M.written(studio.st.set.pieces[1], "Bass")`), "a grey bass bar clicked: written");
+  // the bass on its lane: grey till clicked; then a note's right edge holds it longer, past the bar's end into the next one
+  const S1 = "studio.st.set.pieces[1]", bassNotes = () => js(`studio.M.noteList(${S1}, "Bass").map((n) => [n.s, n.len]).join(" ")`);
+  const put = (list, bars) => js(`(() => { studio.M.setNoteList(${S1}, "Bass", ${JSON.stringify(list.map(([s, len]) => ({ s, len, b: 64 })))}, ${bars}); studio.bump(); })()`);
+  const pull = async (from, to) => { const r = await page.locator("[data-notes=Bass]").boundingBox(), x = (s) => r.x + s * r.width / 16, y = r.y + r.height / 2; await page.mouse.move(x(from), y); await page.mouse.down(); await page.mouse.move(x(to), y, { steps: 8 }); await page.mouse.up(); };
+  check(await steps("Bass", "home") > 0, "the bass BLN-1 plays: grey");
+  const own = await steps("Bass", "home"); await page.locator("[data-track=Bass] [data-step=home]").first().click({ position: { x: 4, y: 8 } });
+  check(await js(`studio.M.written(${S1}, "Bass")`) && await steps("Bass", "on") === own, "a grey bass note clicked: the bar written, none gone"); await sleep(450);
+  await put([[0, 2], [6, 1], [12, 1]], 1); await pull(6.9, 9.5); check(await bassNotes() === "0,2 6,4 12,1", `a bass note's right edge dragged: held longer (${await bassNotes()})`); await shot("bass-held");
+  await pull(9.9, 7.5); check(await bassNotes() === "0,2 6,2 12,1", "and back: shorter");
+  await pull(12.2, 10.2); check(await bassNotes() === "0,2 6,2 10,1", "dragged by its middle: moved");
+  await put([[14, 1], [20, 2]], 2); await pull(14.9, 17.5); check(await bassNotes() === "14,4 20,2", `past the lane's end: held into bar 2 (${await bassNotes()})`);
+  await page.hover("[data-track=Bass]"); await page.click("[data-track=Bass] button[title='Bar 2']"); check(await steps("Bass", "on") === 2, "bar 2 shows the rest of it"); await shot("bass-bar-2");
+  await pull(1.9, 0.5); check(await bassNotes() === "14,3 20,2", "its end dragged there too"); await page.click("[data-track=Bass] button[title='Bar 1']");
+  await pull(15.9, 14.5); check(await bassNotes() === "14,1 20,2", "and from bar 1 back into bar 1");
 
   // an instrument's window: the roll, the computer's keys, the chord's own
   await open("Bass"); await page.click("text=BLN-1 plays it");
@@ -33,6 +46,9 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   const bar = await page.locator("[data-notes=Pings] [title]").boundingBox(), w = bar.width / 4;
   await page.mouse.move(bar.x + 10, bar.y + 8); await page.mouse.down(); await page.mouse.move(bar.x + 10 + 3 * w, bar.y + 8, { steps: 5 }); await page.mouse.up();
   check(await js(`studio.M.noteStep(studio.st.set.pieces[1], "Pings", 5)`) === 71, "its bar on the lane dragged three steps on");
+  await page.mouse.move(...await cell(5, 7)); await page.mouse.down(); await page.mouse.move(...await cell(9, 7), { steps: 6 }); await page.mouse.up();
+  check(await js(`JSON.stringify(studio.M.noteList(studio.st.set.pieces[1], "Pings").find((n) => n.s === 5))`) === '{"s":5,"len":5,"b":71}', "the roll: a note already there dragged: held longer");
+  await page.mouse.click(...await cell(5, 7)); check(await js(`studio.M.noteStep(studio.st.set.pieces[1], "Pings", 5)`) === 0, "and clicked: gone");
   await page.keyboard.down("d"); await is(`studio.st.lit.has(4)`, "D on the computer's keyboard plays +4"); await page.keyboard.up("d"); check(!await js("studio.st.lit.size"), "and lets go");
   await page.keyboard.press("Escape"); check(!await js(`document.getElementById("rack-inst").open`), "Esc closes the window");
   await open("Chord");
