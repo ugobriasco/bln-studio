@@ -15,7 +15,7 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
   const dump = async (n) => { const f = path.join(tmp, n); await link.cmd(`pardump ${f}`); await link.cmd("wait 1"); return fs.readFileSync(f, "utf8"); };
   const SONG = "studio.st.set.pieces[studio.st.piece]", par = async (name) => `${SONG}.par[${await js(`studio.M.T.params.findIndex((q) => q.name === ${JSON.stringify(name)})`)}]`;
   const all = () => js(`JSON.stringify(${SONG}.par)`), changed = (was) => `JSON.stringify(${SONG}.par) !== ${JSON.stringify(was)}`;
-  const screen = async (n) => { await link.cmd(`shot fm1-${n}.png`); await link.cmd("wait 1"); const f = path.join(tmp, `fm1-${n}.png`); if (SHOTS) fs.copyFileSync(f, path.join(SHOTS, `fm1-${n}.png`)); return fs.readFileSync(f); };
+  const screen = async (n) => { await link.cmd(`shot fm1-${n}.png`); await link.cmd("wait 1"); const f = path.join(tmp, `fm1-${n}.png`); if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); fs.copyFileSync(f, path.join(SHOTS, `fm1-${n}.png`)); } return fs.readFileSync(f); };
   const button = `document.getElementById("play").getAttribute("aria-label")`, lit = `[...document.querySelectorAll("#panel [data-press]")].map((e) => e.dataset.pad ?? e.dataset.k).join()`;
 
   await js(`document.getElementById("dev-connect").click()`);
@@ -91,9 +91,7 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
 
   await fm("tap HOME", "tap SEL"); await is("studio.st.pn.page === 'Arrangement'", "the desk");
   await fm("tap PLAY"); await is(`${button} === "Stop"`, "PLAY: the app plays"); check(await own("playing", 0), "the FM-1 does not");
-  if (await js("studio.dg.show.length")) {         // (its screen: an emulator synced before it has no bytes for it)
-    check(!(await screen("play")).equals(splash), "its screen: what plays here"); await shot("dongle-screen");
-  } else console.log("  SKIPPED: the FM-1's screen (public/emu is older)");
+  check(!(await screen("play")).equals(splash), "its screen: what plays here"); await shot("dongle-screen");
   await fm("tapkey w5"); await is("studio.mir.last.mutes !== 0", "white 6: a part muted"); check(await own("mutes", 0), "not on the FM-1"); await fm("tapkey w5"); await is("!studio.mir.last.mutes", "and back");
   await fm("tap REC"); await is("studio.st.emuRec === 1", "REC: dub hold"); await fm("tap REC"); await is("studio.st.emuRec === 0", "and off");
   const bpm = await par("Tempo"), t0 = await js(bpm);
