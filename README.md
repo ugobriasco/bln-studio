@@ -19,7 +19,7 @@ there is a free demo: [Learn](https://ugobriasco.github.io/bln-1/learn/).
    Contents: Read-only. When it expires, the button comes back.
 
 From then on it updates itself. When a new version is ready, **Restart to update** shows in the bar; it also installs when
-you quit. To look for one yourself: BLN Studio > Check for Updates…
+you quit. To look for one yourself: Settings > **About BLN Studio**, which also shows the version you have.
 
 ## Run it from the source
 
