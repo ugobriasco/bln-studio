@@ -28,16 +28,9 @@ export const BUTTONS = {
 export const ALL = new Set(["Drop", "Chord FM", "Pings FM", "Bass FM", "Chord LFO", "Chord glide", "Noise LFO", "Noise glide", "Walk"]);
 export const PAGES = [...ROWS[0], ...ROWS[1]].flatMap((b) => (BUTTONS[b] ? BUTTONS[b].pages : []));
 export const buttonOf = (page) => Object.keys(BUTTONS).find((b) => BUTTONS[b].pages.includes(page));
-export const pagesAll = (set) => !!(set.glob && set.glob.values & 2);
-// a button pressed on a page: the page it shows (its first; on one of its own, the next, the ALL ones skipped on Basic)
-export function press(set, page, b) {
-  const pg = BUTTONS[b].pages, at = pg.indexOf(page);
-  for (let j = 1; at >= 0 && j <= pg.length; j++) {
-    const n = pg[(at + j) % pg.length];
-    if (pagesAll(set) || !ALL.has(n)) return n;
-  }
-  return pg[0];
-}
+// a button pressed on a page: the page it shows (its first; on one of its own, the next). Every tab shown is in the round,
+// whatever Setup's Pages says: that is the FM-1's (Ugo, 2026-12-28: HOME didn't come to Drop)
+export function press(page, b) { const pg = BUTTONS[b].pages; return pg[(pg.indexOf(page) + 1) % pg.length]; }
 
 // KNOB 1-4 of each page, by the names its screen shows
 export const LABELS = {
@@ -200,7 +193,7 @@ const OWN = {                                     // the knobs that are not one 
   Setup: {
     Tune: (c) => everyPiece(c, P("Tune"), "Tune", "Fine tuning, in cents, for every song"),
     MIDI: (c) => everyPiece(c, T.params.find((q) => q.at.some((a) => a[0] === "Setup" && a[1] === "MIDI")).i, "MIDI", "Sync: follow a clock. Out: send"),
-    Pages: (c) => glob(c, "Pages", "Basic: the main pages. All: every page", ["Basic", "All"], () => (c.set.glob.values >> 1) & 1, (v) => { c.set.glob.values = (c.set.glob.values & ~2) | (v << 1); }),
+    Pages: (c) => glob(c, "Pages", "The pages an FM-1's buttons step through. Basic: the main ones. All: every one, as always here", ["Basic", "All"], () => (c.set.glob.values >> 1) & 1, (v) => { c.set.glob.values = (c.set.glob.values & ~2) | (v << 1); }),
     Values: (c) => glob(c, "Values", "The knobs' numbers: shown a moment, or always", ["Peek", "Always"], () => c.set.glob.values & 1, (v) => { c.set.glob.values = (c.set.glob.values & ~1) | v; }) },
 };
 const SYN_STRIP = ["level", "cut", "sdrive", "crush"], EQ_STRIP = ["eqlo", "eqmid", "eqhi"];
@@ -365,7 +358,7 @@ export function mirrorValue(c, i, v) {
   if (i === 0x4100) { c.p.chunk.pool = v & 0xfff; return "set"; }
   if (!g) return "";
   if (i === 0x4101) g.leds = v;
-  else if (i === 0x4102) g.values = v & 15;
+  else if (i === 0x4102) g.values = (v & 13) | (g.values & 2);   // (Pages stays the set's: the emulator's is always All, engine/panel.js)
   else if (i === 0x4103) g.trans = v;
   else if (i >= 0x8000 && i < 0x8000 + g.sir.length) g.sir[i - 0x8000] = v;
   else return "";
