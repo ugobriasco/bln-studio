@@ -36,7 +36,7 @@ the user pastes in once.
 - An asset redirects to a storage host that must not get the token. Node's `fetch` drops it on the way, Electron's
   `net.fetch` doesn't (`update.mac.js` checks).
 - The swap is two renames in `will-quit`. If it fails, the old app stays, and `failed.json` keeps that build from being
-  fetched again until "Check for Updates…" is chosen.
+  fetched again until "Check for updates" is pressed (Settings > About BLN Studio, `ui/About.jsx`; the app menu opens the same).
 - Not Electron's `autoUpdater`: Squirrel.Mac takes an update only if its signature meets the running app's requirement,
   and each ad-hoc signature is its own. With a Developer ID, sign, notarise and switch to `electron-updater`.
 - What the app downloads itself gets no quarantine flag, so Gatekeeper asks only for the first install.

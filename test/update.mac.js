@@ -37,8 +37,7 @@ check(installed() === "0.0.0-old", "the older app is in Applications");
 
 let app = await _electron.launch({ executablePath: EXE }), page = await app.firstWindow();
 await page.click("#update-token", { timeout: 30000 }); await page.fill("#ask input", "good");
-await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); });   // (its answer: "Later")
-await page.keyboard.press("Enter");
+await page.keyboard.press("Enter"); await page.waitForSelector("#rack-about[open]");
 await page.waitForSelector("#update", { timeout: 120000 }).catch(async (e) => { console.log(await page.evaluate("studio.st.update")); throw e; });
 check(/ready/.test(await page.getAttribute("#update", "title")), "it found the newer one, and offers to restart");
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/update.png` }); }
