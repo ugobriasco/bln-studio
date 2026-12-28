@@ -12,12 +12,13 @@ import { showPage } from "../engine/panel.js";
 import { lay, side } from "../engine/side.js";
 import { waiting } from "../engine/slots.js";
 import { st, useStudio } from "../engine/state.js";
+import { openWindow } from "../engine/windows.js";
 import * as M from "../studio/model.js";
 import { Btn, cn, Row } from "./bits.jsx";
 import { Clips } from "./Clips.jsx";
 import { Fm1 } from "./Fm1.jsx";
 import { Library } from "./Library.jsx";
-import { Head, NameInput } from "./Section.jsx";
+import { Head, NameInput, RailItem } from "./Section.jsx";
 
 const SITE = "https://ugobriasco.github.io/bln-1/";
 const bpm = (p) => M.show(M.PAR.TEMPO, p.par[M.PAR.TEMPO]);
@@ -37,8 +38,8 @@ function Songs() {
   );
 }
 function Rail() {
-  const n = waiting().length, item = "flex items-center justify-center gap-2 border-b border-rule bg-bar pb-3 pt-3 text-[11px] font-semibold uppercase tracking-[.14em] [writing-mode:vertical-rl] hover:text-[#ff7a47]";
-  const open = (k, title, tip, mark) => <button type="button" title={tip} onClick={() => lay({ slim: false, [k]: true })} className={item}>{title}{mark && <i className={cn("size-2", mark)} />}</button>;
+  const n = waiting().length;
+  const open = (k, title, tip, mark) => <RailItem title={title} tip={tip} mark={mark} onClick={() => lay({ slim: false, [k]: true })} />;
   return (
     <aside aria-label="Sidebar, folded" className="flex w-9 shrink-0 flex-col border-r border-rule">
       <button type="button" aria-label="Open the sidebar" title="Open the sidebar" onClick={() => lay({ slim: false })} className="h-[26px] border-b border-rule text-muted">»</button>
@@ -69,7 +70,8 @@ export function Sidebar() {
           : "Live: the song playing on the FM-1 takes this one, then every change you make (sounds, levels, steps, keys). Mute and solo stay in BLN Studio."}>Live</Btn>
         <Btn title="Tune, MIDI, Pages, Values, Lights: GLO's second page, on the panel" onClick={() => showPage("Setup")}>Setup page</Btn>
         <Btn title="The sound keys U1-U3 and the Wail, all their knobs at once" onClick={openKeys}>Sound keys</Btn>
-        <Btn id="lib-folder" title={`Your sets are files here: ${st.libDir}`} onClick={() => window.disk.show()}>Library folder</Btn></Row>}
+        <Btn id="lib-folder" title={`Your sets are files here: ${st.libDir}`} onClick={() => window.disk.show()}>Library folder</Btn>
+        <Btn id="about" title="The app's version and its updates" onClick={() => openWindow("about")}>About BLN Studio</Btn></Row>}
       <Head k="site" title="BLN-1 site" />
       {side.site && <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-rule px-2.5 pb-3 pt-2">
         {["Emulator", "Install", "Sets", "Sounds", "Manual", "Guide"].map((x) => <a key={x} href={`${SITE}${{ Emulator: "emu" }[x] || x.toLowerCase()}/`} target="_blank" rel="noreferrer" className="underline decoration-accent decoration-2 underline-offset-3 hover:text-accent">{x}</a>)}</div>}

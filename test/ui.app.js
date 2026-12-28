@@ -45,6 +45,15 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   const siren = page.locator("[data-siren='1'] [role=slider]").first(), s0 = await siren.getAttribute("aria-valuenow"); await siren.focus(); await page.keyboard.press(+s0 ? "ArrowDown" : "ArrowUp");
   check(await siren.getAttribute("aria-valuenow") !== s0, "a sound key's knob turned by the arrow keys"); await shot("sound-keys"); await page.click("#rack-keys [data-close]");
 
+  // About: the version; the update's one button, as main tells how it stands
+  const told = (s) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows()[0].webContents.send("update", x), s), says = (t) => is(`document.getElementById("about-update").textContent.includes(${JSON.stringify(t)})`, `About: "${t}"`);
+  await page.click("#about"); check(await page.textContent("#about-version") === await app.evaluate(({ app }) => app.getVersion()), "About BLN Studio: the app's version");
+  await says("doesn't update itself"); check(await page.isDisabled("#about-do"), "not from GitHub: nothing to check");
+  await js("studio.st.about.updates = true"); await told({ step: "", version: "", error: "" }); await page.click("#about-do"); await says("newest version");
+  await told({ step: "downloading", version: "9.9.9", error: "" }); await says("Downloading version 9.9.9"); check(await page.isDisabled("#about-do"), "and nothing to press meanwhile");
+  await told({ step: "ready", version: "9.9.9", error: "" }); await says("9.9.9 is ready"); check(await page.textContent("#about-do") === "Restart to update", "ready: restart"); await shot("about");
+  await told({ step: "", version: "", error: "" }); await page.click("#rack-about [data-close]");
+
   // the panel: a page, a knob by the wheel, dragged, double-clicked; the scale's keys
   await page.click("#pn-pads [data-pad=HOME]"); const vary = page.locator("#pn-knobs [role=slider]").nth(1), v0 = await par("Vary");
   await vary.hover(); await page.mouse.wheel(0, -100); await is(`studio.st.set.pieces[1].par[studio.M.T.params.findIndex((q) => q.name === "Vary")] === ${v0 + 1}`, "Vary turned by the wheel");
@@ -60,7 +69,22 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await page.click("#panel >> [data-pad=SEL]"); await is("studio.st.emuView === 'Arrangement'", "SEL: the desk");
   await page.click("[data-track=Kick] [aria-label='Mute Kick']"); await sleep(700); check(await js("studio.st.playing"), "M on the kick: still playing, the set loaded again");
   const level = await js(`(async () => { const c = new OfflineAudioContext(1, 1, 44100); return c.sampleRate; })()`); check(level === 44100, "audio at the FM-1's rate");
-  await shot("playing"); await page.click("#play"); await is("!studio.st.playing", "stopped"); await page.click("#emu-on"); await is("!studio.st.emuOn", "BLN-1 off");
+  // the right sidebar: Frequency follows the lane and the page, and the notes; its sections fold
+  const text = () => page.locator("#freq-text").innerText(), lit = () => js(`(() => { const c = document.querySelector("#frequency canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 2] > 200) n++; return n; })()`);
+  await page.click("[data-track=Chord] button >> nth=0"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "CHORD", "Frequency: the chord's, its lane chosen");
+  const seen = async () => { for (let i = 0; i < 100; i++) { if (await lit() > 40) return true; await sleep(60); } return false; };
+  check(await seen(), "the filter now is drawn as the chord strikes"); await shot("playing-frequency");
+  await page.click("[data-track=Synth] button >> nth=0"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "SYNTH", "the synth's, its lane chosen");
+  const was = await text(); await page.locator("#pn-knobs [role=slider]").nth(1).focus(); for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown"); check(await text() !== was, "its Cutoff turned: the filter follows"); await shot("frequency-synth");
+  await page.click("#frequency >> text=Chord"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "CHORD", "or picked there");
+  await page.click("#right [aria-expanded] >> text=Evolution"); check(!await page.locator("#evolution").count() && await page.locator("#frequency").count() === 1, "Evolution folded on its own");
+  await page.click("[title='Fold the right sidebar']"); check(!await page.locator("#right").count(), "the whole of it folded"); await shot("right-folded");
+  await page.click("[aria-label='Right sidebar, folded'] >> text=Evolution"); check(await page.locator("#evolution").count() === 1, "opened again at Evolution");
+  await page.click("[data-track=Kick] button >> nth=0");
+  await shot("playing"); await page.click("#play"); await is("!studio.st.playing", "stopped");
+  await page.click("[data-track=Synth] button >> nth=0"); await is("studio.st.emuView === 'Play'", "the synth's page"); check(await lit() === 0, "nothing sounds: no filter now");
+  const k = await page.locator("#panel [data-k='7']").boundingBox(); await page.mouse.move(k.x + 10, k.y + k.height - 6); await page.mouse.down(); check(await seen(), "a key held, not playing: the synth's filter now"); await page.mouse.up();
+  await page.click("#emu-on"); await is("!studio.st.emuOn", "BLN-1 off");
 
   // the library: the ready-made sets are in it; saved, renamed, copied, new, moved, deleted, undone
   const names = () => js("studio.st.lib.map((x) => x.name).join()"), row = (n) => page.locator(`[data-drop^="row:"]`, { hasText: n }).first(), pick = (n) => row(n).locator("button").first().click({ position: { x: 12, y: 8 } });

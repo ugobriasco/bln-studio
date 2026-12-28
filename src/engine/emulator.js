@@ -10,13 +10,13 @@ import { partOf, TRACKS, trackOff } from "./tracks.js";
 export const BIT = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
 // what else follows it: ready (it's on, its set in), off, said (what its screen tells a screen reader), did (what was done
 // on it since the last frame, once "follow" is posted), show (its song's place and spectrum, for the FM-1's screen, the
-// same), set (the open set is in, on the open song), song (it went on to that
-// one), syn (its Play synth's recording, or the synth's knobs, changed: synth.js), played (what the
-// parts play, [when, note] by [when, note]: heard.js), stopped
-const hooks = { ready: [], off: [], said: [], did: [], show: [], set: [], song: [], syn: [], played: [], stopped: [] };
+// same), set (the open set is in, on the open song), song (it went on to that one), syn (its Play synth's recording, or the
+// synth's knobs, changed: synth.js), keys (those down on it), played (what the parts play, [when, note] by [when, note]:
+// heard.js), stopped
+const hooks = { ready: [], off: [], said: [], did: [], show: [], set: [], song: [], syn: [], keys: [], played: [], stopped: [] };
 export const whenEmu = (what, f) => { hooks[what].push(f); };
 
-let node = null, ac = null, starting = null, btnMask = 0, keyMask = 0, hearT = 0;
+let node = null, ac = null, ears = null, starting = null, btnMask = 0, keyMask = 0, hearT = 0;
 let song = -1;                                     // (the one it plays)
 let loaded = null;                                 // (the answer to the last set sent)
 let wantPlay = false, pressT = 0;                  // (a press then a set loaded before PLAY's light came on: not pressed again, which would stop it)
@@ -24,7 +24,8 @@ export const post = (m, transfer = []) => { if (node) node.port.postMessage(m, t
 export const keysNow = () => keyMask;
 // the FM-1 as its controls (remote.js): on, the buttons and keys down there. They are pressed beside the ones pressed here
 export const fm = { on: false, btn: 0, keys: 0 };
-export const sendBtns = (more = 0) => post({ type: "buttons", mask: btnMask | fm.btn | more }), sendKeys = () => post({ type: "keys", mask: keyMask | fm.keys });
+export const sendBtns = (more = 0) => post({ type: "buttons", mask: btnMask | fm.btn | more }), sendKeys = () => { const mask = keyMask | fm.keys; post({ type: "keys", mask }); for (const f of hooks.keys) f(mask); };
+export const sound = () => ears;                   // (an AnalyserNode on all it plays, or null)
 export function btn(bit, down) { const m = down ? btnMask | 1 << bit : btnMask & ~(1 << bit); if (m !== btnMask) { btnMask = m; sendBtns(); } }
 export function key(k, down) { const m = down ? keyMask | 1 << k : keyMask & ~(1 << k); if (m !== keyMask) { keyMask = m; sendKeys(); } }
 export function press(bit, ms = 120) { if (!node) return; if (bit === BIT.PLAY) pressT = performance.now(); btn(bit, true); setTimeout(() => btn(bit, false), ms); }
@@ -60,12 +61,14 @@ async function start() {
     const [wasm] = await Promise.all([r.arrayBuffer(), ctx.audioWorklet.addModule("emu/worklet.js")]);
     const n = new AudioWorkletNode(ctx, "amb", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     n.connect(ctx.destination);
+    const an = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: .75 });
+    n.connect(an);
     await new Promise((res) => {
       n.port.onmessage = (e) => { if (e.data.type === "ready") { st.emuFollows = !!e.data.follows; res(); } else if (node === n) heard(e.data); };
       n.port.postMessage({ type: "load", wasm, store: {}, master: st.pn.master * 64 }, [wasm]);
     });
     await ctx.resume();
-    node = n;
+    node = n; ears = an;
     st.emuOn = true; st.emuStarting = false;
     say("BLN-1 is on. Every change is heard a moment later.");
     post({ type: "reader", on: true });            // (what its screen says: the panel's line, the synth's values)
@@ -75,13 +78,13 @@ async function start() {
     if (node === n) for (const f of hooks.ready) f();
   } catch (e) {
     if (ctx) ctx.close().catch(() => {});
-    node = ac = null; st.emuOn = false; wantPlay = false;
+    node = ac = ears = null; st.emuOn = false; wantPlay = false;
     say("The emulator could not start: " + (e.message || e), true);
   } finally { st.emuStarting = false; bump(); }
 }
 export function emuOff() {
   if (ac) ac.close();
-  node = ac = null; wantPlay = false; btnMask = keyMask = 0;
+  node = ac = ears = null; wantPlay = false; btnMask = keyMask = 0;
   if (loaded) loaded(null);
   loaded = null;
   Object.assign(st, { emuOn: false, playing: false, emuBars: null, emuView: "", emuKeys: 0, emuRec: 0, btn: 0, emuFollows: false });

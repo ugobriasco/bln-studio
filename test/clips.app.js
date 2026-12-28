@@ -36,7 +36,9 @@ await run("clips", {}, async ({ page, js, is, shot, tmp, until }) => {
   check(ch && ch.chords.length > 0 && ch.key === await js(`${P}.par[studio.M.PAR.ROOT]`), `the chords it went through (${JSON.stringify(ch && ch.chords)})`);
   check(await js("studio.st.playing") && await page.locator("aside input[aria-label=\"The clip's name\"]").count() === 0, "still playing, nothing asked"); await shot("clips-kept");
   // the synth, by hand, without REC
-  await page.click("[data-track=Synth] button >> nth=0"); const k = await page.locator('[data-k="5"]').boundingBox(); await page.mouse.move(k.x + 8, k.y + k.height - 6); await page.mouse.down(); await sleep(400); await page.mouse.up();
+  await page.click("[data-track=Synth] button >> nth=0"); const k = await page.locator('[data-k="5"]').boundingBox(); await page.mouse.move(k.x + 8, k.y + k.height - 6);
+  await until("[1, 2, 3, 4].includes((studio.st.emuBars - 1) & 15)");   // (early in a bar: a clip ends with its bar, and would cut a note begun on its last step)
+  await page.mouse.down(); await sleep(400); await page.mouse.up();
   await is("studio.st.heardAny.includes('synth')", "a key played on the synth: heard"); await page.click("[data-take=synth]");
   const sy = await clip(`${song} synth`); check(sy && sy.notes.length === 1 && sy.notes[0][1] > 1, `kept without REC (${JSON.stringify(sy && sy.notes)})`);
   await page.click("[data-take=drums]"); check((await names()).startsWith(`${song} drums 2,`), "again: a name of its own");

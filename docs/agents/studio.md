@@ -79,6 +79,19 @@ together as a block, no hidden scroll". So every section is as tall as what's in
   lost), then a second, silent `amb.wasm` loads it, so the firmware itself answers. One wrong set stops the whole Sync; what
   the FM-1 won't have is listed and asked. A new key in the Studio's own part (below) needs its line in `checkSet`.
 
+## The right sidebar
+
+Ugo, 2026-12-28: "The right sidebar should have also sections. One of them is evolution, another is the frequency graph, so that I can
+visualize effects like envelope, low pass filter on chord and synth." Sections as on the left (`Section.jsx`, `side.js`: `right`,
+`freq`, `evo`). Frequency is first because it is short; Claude's choice.
+
+- `src/studio/shape.js`: the filter and envelope from the knobs, amb.c's own sums (compared once with amb.c compiled: cutoffs and damping
+  the same, levels within 0.011). After a change to bln-1's `gl_apply`, `syn_apply`, `syn_adsr` or `render_stabs`, update it.
+- It leaves out what moves by itself (LFO, glide, Motion's sweep, the intro), Energy, the DJ filter and the EQ: the white "Now" line is
+  the knobs' filter with the note's envelope, not one read from the emulator. An exact one needs a new export in bln-1's `amb_web.c`.
+- `src/engine/shape.js`: which part is shown, and the note playing (`played`; stopped, the synth's keys, as the emulator tells no notes then).
+- The grey sound is all of the app's output (an `AnalyserNode`): the emulator has one mix. S on a lane leaves that part alone.
+
 ## Clips
 
 Ugo, 2026-12-27: "manage patterns (drums section of a song or chord, synth recording) ... CRUD able in the side menu and potentially
@@ -123,6 +136,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 `npm test` = lint, build, Electron itself (its first use downloads it; two tests at once would trip over each other), then `test/`:
 
 - `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
+- `shape.test.js`: Node only; the filter's curve against amb.c's filter run on sines, the voices against amb.c.
 - `clips.test.js`: Node only, clips and their files. `*.app.js`: the real app driven by Playwright. `ui` and `clips` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 

@@ -34,18 +34,8 @@ function startUpdates() {
   setTimeout(up.check, 5000); setInterval(up.check, 60 * 60e3);
   app.on("will-quit", () => { up.install(); if (restarting) app.relaunch({ args: [] }); });
 }
+const about = (check) => page()?.webContents.send("about", check);   // (its window is the page's: src/ui/About.jsx)
 function restart() { if (up?.state().step === "ready") { restarting = true; app.quit(); } }
-async function checkNow() {                         // (from the menu: always answered)
-  const show = (message, detail, buttons = ["OK"]) => dialog.showMessageBox(...[page()].filter(Boolean), { message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 });
-  if (!up) return show("This copy doesn't update itself.", "Only the Mac app downloaded from GitHub does.");
-  await up.check(true);
-  const { step, version, error } = up.state();
-  if (step === "locked") { if ((await show(error, "BLN Studio's repository is private. A read-only token lets the app fetch its updates.", ["Add a token", "Cancel"])).response === 0) page()?.webContents.send("update-token"); return; }
-  if (error) return show("The update didn't work.", error);
-  if (step !== "ready") return show("BLN Studio is up to date.", `Version ${app.getVersion()}`);
-  if ((await show(`BLN Studio ${version} is ready.`, "Restart now, or it installs when you quit.", ["Restart", "Later"])).response === 0) restart();
-}
-
 // The library's folder: Music/BLN Studio. (Not Documents: macOS would ask for leave, again after each update, as the app
 // isn't signed by a developer it knows.) BLN_LIBRARY: another, for the tests. Its errors go back as { error }
 function libraryDir() {
@@ -78,7 +68,7 @@ function open() {
 }
 
 const menu = () => Menu.buildFromTemplate([
-  ...(process.platform === "darwin" ? [{ role: "appMenu", submenu: [{ role: "about" }, { label: "Check for Updates…", click: checkNow }, { type: "separator" }, { role: "services" }, { type: "separator" },
+  ...(process.platform === "darwin" ? [{ role: "appMenu", submenu: [{ label: "About BLN Studio", click: () => about(false) }, { label: "Check for Updates…", click: () => about(true) }, { type: "separator" }, { role: "services" }, { type: "separator" },
     { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] }] : [{ label: "File", submenu: [{ role: "quit" }] }]),
   { role: "editMenu" },
   { label: "View", submenu: [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" }, { role: "toggleDevTools" }] },
@@ -99,7 +89,9 @@ else {
     Menu.setApplicationMenu(menu());
     ipcMain.on("update-ask", (e) => { if (up) e.sender.send("update", up.state()); });
     ipcMain.on("update-restart", restart);
-    ipcMain.on("update-token", async (_, text) => { if (!up || typeof text !== "string") return; await up.check(); up.setToken(text.trim()); checkNow(); });
+    ipcMain.handle("about", () => ({ version: app.getVersion(), updates: !!up }));
+    ipcMain.handle("update-check", () => up?.check(true));
+    ipcMain.handle("update-token", async (_, text) => { if (!up || typeof text !== "string") return; await up.check(); up.setToken(text.trim()); await up.check(true); });
     openLibrary();
     open();
     startUpdates();
