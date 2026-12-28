@@ -8,6 +8,7 @@ import { takesLive } from "../engine/device.js";
 import { copySound, copySources, instKnobs, instPage, play, recToggle, trackTitle } from "../engine/instrument.js";
 import { parKnob } from "../engine/knob.js";
 import { barsOf, bassCells, clearNotes, homeBars, isWritten, pressRoll, stretch, writtenCells } from "../engine/notes.js";
+import { showEvolution } from "../engine/side.js";
 import { bump, edited, piece, st, useStudio } from "../engine/state.js";
 import { instrumentOf, ivName, NOTE, PI, soundPages, TRACKS } from "../engine/tracks.js";
 import * as M from "../studio/model.js";
@@ -51,7 +52,7 @@ function Device({ p, t }) {
       <Screen p={p} />
       <div id="in-knobs" className="grid grid-cols-2 gap-x-1.5 gap-y-2">
         {instKnobs().map((x) => (x.knob ? <Knob key={x.n} k={x.knob} size="[--s:54px]" /> : (
-          <button key={x.n} type="button" title={`${x.label}: how BLN-1 grows the seed. In Evolution, on the right`} onClick={() => { st.evoFolded = false; bump(); }}
+          <button key={x.n} type="button" title={`${x.label}: how BLN-1 grows the seed. In Evolution, on the right`} onClick={showEvolution}
             className="min-h-[82px] border border-dashed border-rule px-1 py-2 text-center text-[10px] text-muted opacity-45">{x.n} · {x.label}<br />in Evolution</button>)))}
       </div>
       <Voice p={p} t={t} />

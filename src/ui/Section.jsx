@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What the sidebar's sections are made of: a head that folds it, a hint under an (i), a name
+// What the sidebars' sections are made of: a head that folds it, a hint under an (i), a name
 // edited in place.
 import { useRef, useState } from "react";
 import { lay, side } from "../engine/side.js";
@@ -17,6 +17,10 @@ export function Head({ k, title, name, open = side[k], className, children }) {
     </div>
   );
 }
+// a section's name on a sidebar folded; mark: a colour's class, for a dot
+export const RailItem = ({ title, tip, mark, onClick }) => (
+  <button type="button" title={tip} onClick={onClick} className="flex items-center justify-center gap-2 border-b border-rule bg-bar pb-3 pt-3 text-[11px] font-semibold uppercase tracking-[.14em] [writing-mode:vertical-rl] hover:text-[#ff7a47]">{title}{mark && <i className={cn("size-2", mark)} />}</button>
+);
 export function Info({ label, lines }) {
   const [at, setAt] = useState(null), hide = () => setAt(null);
   const show = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ left: 272, top: Math.max(8, Math.min(r.top - 8, innerHeight - 190)) }); };
