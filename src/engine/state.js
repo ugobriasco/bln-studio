@@ -16,7 +16,7 @@ export const bump = all.bump, useStudio = all.use, stepMoved = step.bump;
 export function useStep() { step.use(); return st.ph.step; }
 
 export const st = {
-  update: { step: "", version: "", error: "" },       // (the app's own: electron/update.js)
+  about: { version: "", updates: false }, update: { step: "", version: "", error: "" }, looked: false,   // (the app's own: electron/update.js; looked: asked for, and answered)
   msg: { text: "", err: false }, ask: null, readyFailed: false,
   // what's open: the library's item, the set, its piece; rev counts the edits
   item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], libDir: "", ready: [],
@@ -29,7 +29,7 @@ export const st = {
   // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
   sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,
   // the windows: open, where, which on top; the sound-keys window's key; the sidebars folded
-  open: { inst: false, keys: false, clip: false }, pos: {}, order: [], key: 1, evoFolded: false,
+  open: { inst: false, keys: false, clip: false, about: false }, pos: {}, order: [], key: 1, evoFolded: false,
   // the panel: its page, the drum lane, the step or strip held open, the playing knobs, the keys down with the mouse
   pn: { page: "Form", lane: 0, step: -1, strip: "", v: N.liveDefaults(), remote: true, said: "", master: 44, down: new Set(), song: null },
   // the step playing; the chord of a Loop sounding
