@@ -9,11 +9,12 @@
 //    that window's four knobs and the keys play the instrument. A BLN-1 that refuses it (0.1.0): off till the next Connect.
 import { SetError } from "../bln1/bln1sets.js";
 import * as N from "../studio/panel.js";
-import { BIT, emuOn, fm, hearSoon, playPressed, post, sendBtns, sendKeys, waitForPlay, whenEmu } from "./emulator.js";
+import { BIT, emuOn, fm, hearSoon, playPressed, post, recHere, sendBtns, sendKeys, waitForPlay, whenEmu } from "./emulator.js";
 import { dongles, request, toggleLive, whenConnected } from "./device.js";
 import { instKnobs, play } from "./instrument.js";
 import { nudge, sirenKnobs } from "./knob.js";
 import { openPiece, save } from "./library.js";
+import { recDown, recUp } from "./loop.js";
 import { ctx, emuFollow, emuPage, flash, fourKnobs, place, pressed, setMaster, showPage, synth, synthMuteIs } from "./panel.js";
 import { bump, edited, say, sleep, st } from "./state.js";
 import { fitBar, instrumentOf } from "./tracks.js";
@@ -36,7 +37,7 @@ async function askRemote(knobs, ins) {
   for (let i = 0; i < n && ins; i++) { const kb = a.body[5 + 2 * i]; play((kb & 0x7f) - 12, !!(kb & 0x80), a.body[6 + 2 * i]); }
 }
 async function askDongle(on) {
-  const a = await request(DONGLE, on ? N.dongleAsk(st.btn, st.emuKeys) : [0]), d = on && a.cmd === DONGLE ? N.readDongle(a.body) : null;
+  const a = await request(DONGLE, on ? N.dongleAsk(st.btn | (st.listening ? 1 << BIT.REC : 0), st.emuKeys) : [0]), d = on && a.cmd === DONGLE ? N.readDongle(a.body) : null;
   if (d) dg.run = dg.run.then(() => dongleDo(d)).catch((e) => console.error(e));
 }
 export async function remoteLoop() {
@@ -108,6 +109,7 @@ async function dongleDo(d) {                       // what was done on the FM-1 
     if (e.btn) {
       const bit = 1 << BIT[e.btn];
       if (e.btn === "PLAY" && e.down && !(fm.btn >> BIT.HOME & 1)) playPressed();
+      if (e.btn === "REC" && (recHere() || !e.down)) { if (e.down) recDown(); else recUp(recHere()); }
       fm.btn = e.down ? fm.btn | bit : fm.btn & ~bit; sendBtns();
     } else if (st.open.inst) play(e.key - 12, e.down);   // (its window: the keys play the instrument)
     else { fm.keys = e.down ? fm.keys | 1 << e.key : fm.keys & ~(1 << e.key); sendKeys(); }

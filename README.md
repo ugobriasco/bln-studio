@@ -61,6 +61,14 @@ library.
   alone.
 - Pings and bass can be 2 or 4 bars long here. An FM-1 plays their first bar only; Sync tells you before.
 
+## A synth loop
+
+Click the Synth lane, press **REC** on the panel and play the keys, for as long as you like. Press REC again: what you played
+is the song's loop, fitted to 1, 2 or 4 bars and in time. If you play longer, it takes the last 4 bars.
+
+- REC once more adds notes to the loop. **Undo** takes the last recording back.
+- To delete the loop, press ✕ on its lane or hold REC for a second.
+
 ## With an FM-1
 
 Connect it by USB, then press **Connect** in the sidebar. Its 8 sets show under your library.
@@ -97,7 +105,7 @@ next time you open the app. The last 20 versions of each set are in `Earlier ver
 
 Your clips are in the folder `Clips` there, a file each.
 
-A synth recording (REC on a Play page) is kept with its song here. The FM-1 can't store one yet.
+A synth loop is kept with its song here. The FM-1 can't store one yet.
 
 Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
 
