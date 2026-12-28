@@ -17,7 +17,7 @@ import { Btn, cn, Row } from "./bits.jsx";
 import { Clips } from "./Clips.jsx";
 import { Fm1 } from "./Fm1.jsx";
 import { Library } from "./Library.jsx";
-import { Head, NameInput } from "./Section.jsx";
+import { Head, NameInput, RailItem } from "./Section.jsx";
 
 const SITE = "https://ugobriasco.github.io/bln-1/";
 const bpm = (p) => M.show(M.PAR.TEMPO, p.par[M.PAR.TEMPO]);
@@ -37,8 +37,8 @@ function Songs() {
   );
 }
 function Rail() {
-  const n = waiting().length, item = "flex items-center justify-center gap-2 border-b border-rule bg-bar pb-3 pt-3 text-[11px] font-semibold uppercase tracking-[.14em] [writing-mode:vertical-rl] hover:text-[#ff7a47]";
-  const open = (k, title, tip, mark) => <button type="button" title={tip} onClick={() => lay({ slim: false, [k]: true })} className={item}>{title}{mark && <i className={cn("size-2", mark)} />}</button>;
+  const n = waiting().length;
+  const open = (k, title, tip, mark) => <RailItem title={title} tip={tip} mark={mark} onClick={() => lay({ slim: false, [k]: true })} />;
   return (
     <aside aria-label="Sidebar, folded" className="flex w-9 shrink-0 flex-col border-r border-rule">
       <button type="button" aria-label="Open the sidebar" title="Open the sidebar" onClick={() => lay({ slim: false })} className="h-[26px] border-b border-rule text-muted">»</button>

@@ -28,8 +28,8 @@ export const st = {
   track: 0, bar: 0, page: { bass: 0, pings: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,
   // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
   sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,
-  // the windows: open, where, which on top; the sound-keys window's key; the sidebars folded
-  open: { inst: false, keys: false, clip: false }, pos: {}, order: [], key: 1, evoFolded: false,
+  // the windows: open, where, which on top; the sound-keys window's key
+  open: { inst: false, keys: false, clip: false }, pos: {}, order: [], key: 1,
   // the panel: its page, the drum lane, the step or strip held open, the playing knobs, the keys down with the mouse
   pn: { page: "Form", lane: 0, step: -1, strip: "", v: N.liveDefaults(), remote: true, said: "", master: 44, down: new Set(), song: null },
   // the step playing; the chord of a Loop sounding

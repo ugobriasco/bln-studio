@@ -40,6 +40,14 @@ It lands in `release/`, for the system you run it on: a `.dmg` on a Mac, an inst
 The app isn't signed with a developer certificate, so macOS and Windows may warn the first time you open it on another
 computer.
 
+## Frequency
+
+On the right, over Evolution: the filter and envelope of the chord or the synth, whichever lane you choose.
+
+- The orange line is the filter at rest, the dashed one as far as a note opens it. While a note sounds, the white line is the filter now.
+- Below it is one note: how its level rises and falls, and dashed, how the filter closes.
+- The grey is the sound of all that plays. Press **S** on a lane to see that part alone.
+
 ## Clips
 
 A clip is a drum pattern, a run of chords or a line of notes to use again in any song. They are in the sidebar, under your
