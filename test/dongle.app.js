@@ -4,7 +4,7 @@
 // pages, knobs, song, strips, steps, saving, PLAY, the mutes, dub hold, the synth's keys; nothing changes on the FM-1.
 import fs from "node:fs";
 import path from "node:path";
-import { check, run, sleep } from "./app.js";
+import { check, run, SHOTS, sleep } from "./app.js";
 import { HOST, need } from "./bln1.js";
 
 if (!need(HOST, "host/build_host.sh in bln-1")) process.exit(0);
@@ -15,6 +15,7 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
   const dump = async (n) => { const f = path.join(tmp, n); await link.cmd(`pardump ${f}`); await link.cmd("wait 1"); return fs.readFileSync(f, "utf8"); };
   const SONG = "studio.st.set.pieces[studio.st.piece]", par = async (name) => `${SONG}.par[${await js(`studio.M.T.params.findIndex((q) => q.name === ${JSON.stringify(name)})`)}]`;
   const all = () => js(`JSON.stringify(${SONG}.par)`), changed = (was) => `JSON.stringify(${SONG}.par) !== ${JSON.stringify(was)}`;
+  const screen = async (n) => { await link.cmd(`shot fm1-${n}.png`); await link.cmd("wait 1"); const f = path.join(tmp, `fm1-${n}.png`); if (SHOTS) fs.copyFileSync(f, path.join(SHOTS, `fm1-${n}.png`)); return fs.readFileSync(f); };
   const button = `document.getElementById("play").getAttribute("aria-label")`, lit = `[...document.querySelectorAll("#panel [data-press]")].map((e) => e.dataset.pad ?? e.dataset.k).join()`;
 
   await js(`document.getElementById("dev-connect").click()`);
@@ -22,6 +23,7 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
   const before = await dump("before");
   check(await own("playing", 0), "the FM-1 is stopped");
   await is(`${button} === "Play"`, "the app waits for PLAY");
+  await sleep(1500); const splash = await screen("splash");
   for (const [b, want] of [["ENV", "Chord"], ["ARP", "Pings"], ["ARP", "Pings voice"], ["SAVE", "Noise"], ["FX", "Dub"], ["LFO", "Bass"], ["SEQ", "Drums"], ["EDIT", "Chords"], ["GLO", "Set"], ["SEL", "Arrangement"], ["HOME", "Form"]]) {
     await fm(`tap ${b}`);
     await is(`studio.st.pn.page === ${JSON.stringify(want)}`, `${b}: ${want}`);
@@ -89,6 +91,9 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
 
   await fm("tap HOME", "tap SEL"); await is("studio.st.pn.page === 'Arrangement'", "the desk");
   await fm("tap PLAY"); await is(`${button} === "Stop"`, "PLAY: the app plays"); check(await own("playing", 0), "the FM-1 does not");
+  if (await js("studio.dg.show.length")) {         // (its screen: an emulator synced before it has no bytes for it)
+    check(!(await screen("play")).equals(splash), "its screen: what plays here"); await shot("dongle-screen");
+  } else console.log("  SKIPPED: the FM-1's screen (public/emu is older)");
   await fm("tapkey w5"); await is("studio.mir.last.mutes !== 0", "white 6: a part muted"); check(await own("mutes", 0), "not on the FM-1"); await fm("tapkey w5"); await is("!studio.mir.last.mutes", "and back");
   await fm("tap REC"); await is("studio.st.emuRec === 1", "REC: dub hold"); await fm("tap REC"); await is("studio.st.emuRec === 0", "and off");
   const bpm = await par("Tempo"), t0 = await js(bpm);
@@ -113,6 +118,7 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
   await fm("master 4096"); await is("studio.st.pn.master === 64", "MASTER: the volume");
   await shot("dongle-play");
   await fm("tap PLAY"); await is(`${button} === "Play"`, "PLAY: stopped"); await sleep(1500); check(await js(button) === "Play", "and stays so");
+  check((await screen("stopped")).equals(splash), "the FM-1's screen: the splash again");
 
   check(await dump("after") === before && await own("piece", 0) && await own("dirty", 0), "nothing changed on the FM-1");
   await page.click("#pn-remote"); await sleep(400);

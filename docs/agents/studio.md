@@ -39,6 +39,9 @@ bln-1's `docs/agents/studio.md`. Here:
   The firmware hides nine of them on Basic, where the emulator starts, and takes no Pages from a set: so `pagesAll` in
   `src/engine/panel.js` turns it to All as the emulator comes on. The set's own Pages is only written by its knob.
 - `st.masked`: values that the app's M and S changed in the copy the emulator plays. Never taken back into the set.
+- The FM-1's screen (Ugo, 2026-12-28: "the wave graph and the bars timeline of the SEL screen"): with "follow" each frame
+  brings `show`, 61 bytes the emulator's firmware packs (`sxw_show` in bln-1's ui.c), sent on as they are with DONGLE. The
+  FM-1 draws them while the emulator plays; stopped, or with an older emulator or FM-1, the splash.
 - An instrument's or the sound-keys window open takes KNOB 1-4, and an instrument's the keys.
 - Live and this exclude each other. An older BLN-1: KNOB 1-4 only (REMOTE 0x40).
 - What's pressed or turned is lit green (`pressed`, `flash`, `inUse` in `panel.js`), from the FM-1 or the mouse.
