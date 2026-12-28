@@ -95,7 +95,7 @@ export function padClick(n, byKeyboard) {
   if (long) { long = false; return; }
   if (n === "PLAY") playStop();
   else if (n === "REC") { if (recHere()) recUp(); else if (!st.emuOn) emuOn(); else if (byKeyboard) press(BIT.REC); }
-  else showPage(N.press(st.set, st.pn.page, n));
+  else showPage(N.press(st.pn.page, n));
 }
 
 // ---------------------------------------------------------------- the 27 keys
@@ -148,9 +148,19 @@ const SEL_PAGES = N.BUTTONS.SEL.pages;
 let follow = Promise.resolve();
 export const place = { slot: 0, lane: 0 };         // (the emulator's, as last sent or said)
 export function emuPage(page) { st.emuView = page; Object.assign(place, { slot: st.slot, lane: st.pn.lane }); post({ type: "page", v: N.VIEWS.indexOf(page), ...place }); }
+// its buttons step through every page, as the panel's do: Setup's Pages, KNOB 3, on All (it starts on Basic, and takes no
+// Pages from a set)
+let allPages = false;
+async function pagesAll() {
+  allPages = true;
+  emuPage("Setup"); await sleep(70);
+  post({ type: "enc", role: 5, n: 1 }); await sleep(70);
+}
 export function emuFollow() {
   return follow = follow.then(async () => {
     const want = fm.on || SEL_PAGES.includes(st.pn.page) ? st.pn.page : "Arrangement", tap = async (b) => { btn(b, true); await sleep(70); btn(b, false); await sleep(70); };
+    if (!st.emuOn) return;
+    if (st.emuFollows && !allPages) await pagesAll();
     if (!st.emuOn) return;
     if (st.emuView === want) { await synthMute(); return; }
     if (st.emuFollows) { emuPage(want); await synthMute(); synthPush(); return; }   // (an older one: by its buttons)
@@ -222,4 +232,4 @@ whenEmu("said", (b) => {
   }
 });
 whenEmu("ready", () => { for (const id of Object.keys(N.LIVE)) if (st.pn.v[id] !== N.LIVE[id].def) sendLive(id); emuFollow(); });
-whenEmu("off", () => { Object.assign(synth, { known: N.liveDefaults(), muted: false }); });
+whenEmu("off", () => { allPages = false; Object.assign(synth, { known: N.liveDefaults(), muted: false }); });
