@@ -3,8 +3,9 @@
 //  - DONGLE (setwire.c; Ugo, 2026-12-27: "in dongle mode the device shall not play its own music or change its state at all ...
 //    it needs to control studio only"): the FM-1 is stopped, silent and does nothing of its own; it says what's pressed, held
 //    and turned. That goes to BLN-1 here (the emulator, the same firmware, so every press, hold and turn means what it does on
-//    an FM-1), and what it did comes back with each frame (N.readMirror) and is done in the set and on the panel. The FM-1
-//    shows its splash screen, its lights are the emulator's (N.dongleAsk);
+//    an FM-1), and what it did comes back with each frame (N.readMirror) and is done in the set and on the panel. The
+//    FM-1's lights are the emulator's, its screen what the emulator plays: the bars to come and the spectrum, the splash
+//    while it's stopped (N.dongleAsk);
 //  - REMOTE, with an older BLN-1 or with that switched off: with an instrument's or the sound-keys window open, KNOB 1-4 turn
 //    that window's four knobs and the keys play the instrument. A BLN-1 that refuses it (0.1.0): off till the next Connect.
 import { SetError } from "../bln1/bln1sets.js";
@@ -36,7 +37,7 @@ async function askRemote(knobs, ins) {
   for (let i = 0; i < n && ins; i++) { const kb = a.body[5 + 2 * i]; play((kb & 0x7f) - 12, !!(kb & 0x80), a.body[6 + 2 * i]); }
 }
 async function askDongle(on) {
-  const a = await request(DONGLE, on ? N.dongleAsk(st.btn, st.emuKeys) : [0]), d = on && a.cmd === DONGLE ? N.readDongle(a.body) : null;
+  const a = await request(DONGLE, on ? N.dongleAsk(st.btn, st.emuKeys, dg.show) : [0]), d = on && a.cmd === DONGLE ? N.readDongle(a.body) : null;
   if (d) dg.run = dg.run.then(() => dongleDo(d)).catch((e) => console.error(e));
 }
 export async function remoteLoop() {
@@ -71,11 +72,11 @@ export function toggleRemote() {
 }
 
 // ---------------------------------------------------------------- the FM-1 as the controls
-const dg = { at: {}, run: Promise.resolve(), master: -1, told: 0 };
+export const dg = { at: {}, run: Promise.resolve(), master: -1, told: 0, show: [] };   // (show: for its screen, as the emulator gives it)
 export const mir = { last: null, place: "", held: false };   // (what the emulator last said of itself; held: a strip or a step's knobs opened by the FM-1's key)
 async function dongleStart() {
   if (fm.on) return;
-  Object.assign(fm, { on: true, btn: 0, keys: 0 }); Object.assign(dg, { at: {}, master: -1 });
+  Object.assign(fm, { on: true, btn: 0, keys: 0 }); Object.assign(dg, { at: {}, master: -1, show: [] });
   Object.assign(mir, { last: null, place: "", held: false });
   if (st.live) toggleLive();   // (Live makes the FM-1 the sound: the one or the other)
   say("The FM-1 controls the Studio now. Its own songs wait, as they are.");
@@ -93,7 +94,8 @@ function dongleEnd() {
   sendBtns(); sendKeys(); post({ type: "follow", on: false });
   mir.last = null; downShow(); emuFollow();
 }
-whenEmu("off", () => { mir.last = null; if (dongles() && st.pn.remote) st.pn.remote = false; });   // (nothing here for the FM-1 to control)
+whenEmu("show", (b) => { dg.show = b; });
+whenEmu("off", () => { mir.last = null; dg.show = []; if (dongles() && st.pn.remote) st.pn.remote = false; });   // (nothing here for the FM-1 to control)
 function downShow() {                              // what's down on the FM-1, lit here
   for (const [n, b] of Object.entries(BIT)) pressed(n, !!(fm.btn >> b & 1));
   for (let k = 0; k < 27; k++) pressed(k, !!(fm.keys >>> k & 1));

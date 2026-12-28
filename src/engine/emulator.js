@@ -9,10 +9,11 @@ import { partOf, TRACKS, trackOff } from "./tracks.js";
 
 export const BIT = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
 // what else follows it: ready (it's on, its set in), off, said (what its screen tells a screen reader), did (what was done
-// on it since the last frame, once "follow" is posted), set (the open set is in, on the open song), song (it went on to that
+// on it since the last frame, once "follow" is posted), show (its song's place and spectrum, for the FM-1's screen, the
+// same), set (the open set is in, on the open song), song (it went on to that
 // one), syn (its Play synth's recording, or the synth's knobs, changed: synth.js), played (what the
 // parts play, [when, note] by [when, note]: heard.js), stopped
-const hooks = { ready: [], off: [], said: [], did: [], set: [], song: [], syn: [], played: [], stopped: [] };
+const hooks = { ready: [], off: [], said: [], did: [], show: [], set: [], song: [], syn: [], played: [], stopped: [] };
 export const whenEmu = (what, f) => { hooks[what].push(f); };
 
 let node = null, ac = null, starting = null, btnMask = 0, keyMask = 0, hearT = 0;
@@ -35,6 +36,7 @@ function heard(m) {
   if (m.bars !== undefined) st.emuBars = m.bars;
   if (m.said) for (const f of hooks.said) f(m.said);
   if (m.did) for (const f of hooks.did) f(m.did);
+  if (m.show) for (const f of hooks.show) f(m.show);
   if (m.syn) for (const f of hooks.syn) f(m.syn);
   if (m.played) for (const f of hooks.played) f(m.played);
   if (m.song !== undefined && m.song !== song) { song = m.song; for (const f of hooks.song) f(song); }
