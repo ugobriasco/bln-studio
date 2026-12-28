@@ -128,6 +128,7 @@ async function dongleDo(d) {                       // what was done on the FM-1 
       if (performance.now() - dg.told > 3000) say("Sets are opened and saved in the library here. GLO held saves this one.");
       dg.told = performance.now(); return;
     }
+    if (role >= 3 && N.LABELS[st.pn.page][role - 3] === "Pages") { nudge(fourKnobs()[role - 3], n); return; }   // (the set's: the emulator's stays on All)
     post({ type: "enc", role, n });
   });
   // MASTER: the volume here, once it's turned (its reading trembles by one)

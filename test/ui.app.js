@@ -55,7 +55,10 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await told({ step: "", version: "", error: "" }); await page.click("#rack-about [data-close]");
 
   // the panel: a page, a knob by the wheel, dragged, double-clicked; the scale's keys
-  await page.click("#pn-pads [data-pad=HOME]"); const vary = page.locator("#pn-knobs [role=slider]").nth(1), v0 = await par("Vary");
+  await js(`document.querySelector("#pn-pads [data-pad=HOME]").click()`); const round = [];
+  for (let i = 0; i < 4; i++) { await page.click("#pn-pads [data-pad=HOME]"); round.push(await js("studio.st.pn.page")); }
+  check(round.join() === "Song,Key,Drop,Form", `HOME steps through every tab it shows (${round.join()})`);
+  const vary = page.locator("#pn-knobs [role=slider]").nth(1), v0 = await par("Vary");
   await vary.hover(); await page.mouse.wheel(0, -100); await is(`studio.st.set.pieces[1].par[studio.M.T.params.findIndex((q) => q.name === "Vary")] === ${v0 + 1}`, "Vary turned by the wheel");
   const d = await vary.boundingBox(); await page.mouse.move(d.x + 20, d.y + 20); await page.mouse.down(); await page.mouse.move(d.x + 20, d.y - 20, { steps: 4 }); await page.mouse.up();
   check(await par("Vary") > v0 + 10, "and dragged up"); await vary.dblclick(); check(await par("Vary") === await js(`studio.M.T.params.find((q) => q.name === "Vary").def`), "double-clicked: its default");
