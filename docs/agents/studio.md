@@ -109,6 +109,16 @@ ported in a song", and "the user, by playing around is always able to save a cli
 - Files: `Clips/<name>.json` in the library's folder, their order in `library.json`. Changed by hand, they count at the next start.
 - Not on Noise: a song can't take a written noise.
 
+## Written pings and bass on the lanes
+
+Ugo, 2026-12-28: "I cannot prolongue a bass note to the next bar by draging it". The bass lane took clicks only; now both are
+`NoteBars` (`Lanes.jsx`), and in the window's roll a note already there can be held longer too (`noteAt`, `stretch`).
+
+- Dragging a note's right edge past the lane's (or the roll's) right end goes on into the next bar, where the part has one.
+  A part of one bar stops at its end: only a clip makes it longer.
+- The edge is found from the pointer's place, not from an element: at 21 px a step, the gap between notes would miss it.
+- BLN-1's own bass is grey there; the first press writes the bar, and a drag goes on with that note.
+
 ## What only the Studio keeps
 
 Ugo, 2026-12-27: "Studio should save songs only in the local machine. Porting sets into fm-1 will be handled afterwards".
