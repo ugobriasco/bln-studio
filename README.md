@@ -48,9 +48,22 @@ On the right, over Evolution: the filter and envelope of the chord or the synth,
 - Below it is one note: how its level rises and falls, and dashed, how the filter closes.
 - The grey is the sound of all that plays. Press **S** on a lane to see that part alone.
 
+## Sets and songs
+
+In the sidebar, **Sets** lists every set. **Library** has what sets are made of: **Songs**, every song you have, and
+**Clips**.
+
+- Drag a song into the open set, up or down in it, or onto any other set. A set has 8 songs at most. Songs can be in any
+  number of sets, or in none. With **New** you start an empty one.
+- Click a song of the open set for its ✕, which takes it out of the set. It stays in the library.
+- Each set has its own copy. When you change a song in a set and press **Save**, the one in the library follows; other sets
+  keep theirs. Deleting a song from the library leaves the sets as they are.
+- A song you put in the open set, or take out, waits for **Save**, and **Undo** takes it back. Dropped on another set, it is
+  saved at once.
+
 ## Clips
 
-A clip is a drum pattern, a run of chords or a line of notes to use again in any song. They are in the sidebar, under your
+A clip is a drum pattern, a run of chords or a line of notes to use again in any song. They are in the sidebar, in your
 library.
 
 - **+ Clip** on a lane keeps what it plays, also while the music goes on. For a part BLN-1 plays by itself you get the last
@@ -71,9 +84,9 @@ is the song's loop, fitted to 1, 2 or 4 bars and in time. If you play longer, it
 
 ## With an FM-1
 
-Connect it by USB, then press **Connect** in the sidebar. Its 8 sets show under your library.
+Connect it by USB, then press **Connect** in the sidebar. Its 8 sets show under your own.
 
-- Drag a set from the library onto a slot, from slot to slot, or from a slot into the library. Double-click one to rename it.
+- Drag a set onto a slot, from slot to slot, or from a slot into your sets. Double-click one to rename it.
 - What you change is orange and waits. **Sync** puts it on the FM-1, which asks first: press GLO there for yes. A set you
   have changed and saved in the library since is brought up to date too.
 - Every set is checked first. If one is damaged or doesn't fit, nothing is written. What the FM-1 can't hold is listed
@@ -94,7 +107,7 @@ One of the two is on at a time. With both off, the FM-1 is itself again.
 The app has its own library, and can't see the one in your browser. To bring your sets over:
 
 1. On the [Learn](https://ugobriasco.github.io/bln-1/learn/) page (the Web Studio before), open each set and press Download.
-2. In the app, press **Import** and pick all the files at once, or drop them on the library.
+2. In the app, press **Import** and pick all the files at once, or drop them on your sets.
 
 ## Where your sets are
 
@@ -103,7 +116,7 @@ app: Settings > **Library folder**. Copy the folder to back everything up. A `.b
 next time you open the app. The last 20 versions of each set are in `Earlier versions`, and the sets you deleted in `Deleted`
 (the last 50).
 
-Your clips are in the folder `Clips` there, a file each.
+Your songs are in the folder `Songs` there, and your clips in `Clips`, a file each.
 
 A synth loop is kept with its song here. The FM-1 can't store one yet.
 

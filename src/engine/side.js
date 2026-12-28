@@ -4,7 +4,7 @@
 import { bump } from "./state.js";
 
 const KEY = "bln-sidebar";
-export const side = { slim: false, set: true, lib: true, clips: true, fm: true, settings: false, site: false,
+export const side = { slim: false, set: true, sets: true, lib: true, songs: true, clips: true, fm: true, settings: false, site: false,
   right: true, freq: true, evo: true };            // (the right one: whole, its sections)   // open, or not
 try { const was = JSON.parse(localStorage.getItem(KEY)) || {}; for (const k of Object.keys(side)) if (typeof was[k] === "boolean") side[k] = was[k]; } catch { /* as it starts */ }
 export function lay(change) { Object.assign(side, change); localStorage.setItem(KEY, JSON.stringify(side)); bump(); }

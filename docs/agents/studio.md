@@ -62,6 +62,19 @@ it, and would ask again after each update of an app without a developer certific
 - Items are never changed in place: `keep()` writes those that are new objects. `act()` is the way to change the library or the
   slots, so Undo works; saving the open set isn't undone (`save` puts it in every step of `st.past`).
 
+### Songs
+
+Ugo, 2026-12-28: "we need a section SETS with all the sets, while in the library we need SONGS (all songs which then can be used in
+sets) and CLIPS". Claude's reading, not confirmed: sets hold copies, as with clips; the FM-1 under Sets, not under a long Library.
+
+- A library song is an item as a set is, its bytes a set with that one song. On disk `Songs/` is a second `library()` with its own
+  `library.json`, `Earlier versions` and `Deleted`; `had: ["all"]` there says it was filled from the sets once.
+- `src/studio/songs.js` (no DOM): which library song a set's song is, is found by content (`print`), also among its earlier
+  `versions`. No id is written in a set. In memory a song of the open set has `was`, its print when opened or last saved.
+- "All songs": `act()` brings in those of any set new in the library (not of an untouched "New set"), `save()` those changed
+  (`savedSongs`: a new version of the one it came from, else a new song). One deleted comes back only if changed in a set and saved.
+- `src/engine/songs.js`: into, out of and about the open set; Undo keeps the array of its songs (`song: { pieces, piece }`).
+
 ## The sidebar and the FM-1's slots
 
 Ugo, 2026-12-27, from a mock he approved: all of it in the sidebar; one stack hanging from the top; the FM-1's part has only Sync
@@ -164,7 +177,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 
 - `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
 - `shape.test.js`: Node only; the filter's curve against amb.c's filter run on sines, the voices against amb.c.
-- `clips.test.js`: Node only, clips and their files. `*.app.js`: the real app driven by Playwright. `ui` and `clips` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
+- `clips.test.js`, `songs.test.js`: Node only, clips and their files, the library's songs. `*.app.js`: the real app driven by Playwright. `ui`, `clips` and `songs` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 
 The FM-1 parts need a bln-1 checkout at `../bln-1` (or `BLN1=path`) with `build/host/amb_host_bln` (`host/build_host.sh`

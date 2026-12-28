@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The library in the sidebar: every set, a row each, to be dragged (engine/drag.js), renamed in place, and what else can be
+// The sets in the sidebar (Ugo, 2026-12-28: "a section SETS with all the sets"), a row each, to be dragged (engine/drag.js), renamed in place, and what else can be
 // done to the one chosen as icons in its row.
 import { useRef, useState } from "react";
 import { grab, useDrag } from "../engine/drag.js";
@@ -40,10 +40,10 @@ function Row({ it, last }) {
   const at = (slots() || []).filter((x) => x.home === it), nums = at.map((x) => x.i + 1).join(" "), waits = at.some((x) => x.changed), rename = () => setNaming(true);
   // (a double-click's second click may land on an icon that has just appeared: it renames, as on the rest of the row)
   const twice = (e) => { if (!naming && !(used.current && e.target.closest("[data-act]"))) rename(); };
-  const above = z && z.k === "lib" && z.before === it.id, below = last && z && z.k === "lib" && z.before === null;
+  const into = z && z.k === "set" && z.id === it.id, above = z && z.k === "lib" && z.before === it.id, below = last && z && z.k === "lib" && z.before === null;
   return (
     <div data-drop={`row:${it.id}`} title={`${it.name}${bpm && ` (${bpm} BPM${nums && `, FM-1 slot ${nums}`})`}: ${songs}`} onPointerDown={(e) => grab(o, e)} onDoubleClick={twice}
-      className={cn("flex h-[29px] items-center gap-[5px] border-b border-[#2a2a29] pr-[5px]", on && "bg-[#33211a]", above && "shadow-[inset_0_3px_var(--color-accent)]", below && "shadow-[inset_0_-3px_var(--color-accent)]",
+      className={cn("flex h-[29px] items-center gap-[5px] border-b border-[#2a2a29] pr-[5px]", on && "bg-[#33211a]", into && "bg-[#4a2d21] outline-2 -outline-offset-2 outline-accent", above && "shadow-[inset_0_3px_var(--color-accent)]", below && "shadow-[inset_0_-3px_var(--color-accent)]",
         drag && drag.o.at === "lib" && drag.o.id === it.id && "opacity-40")}>
       <span data-grip="" aria-hidden="true" className="cursor-grab touch-none px-[3px] py-1 text-[#8d8a83]">⠿</span>
       {naming ? <NameInput value={it.name} label="The set's name" onDone={(t) => { setNaming(false); if (t !== null) renameSet(it, t); }} /> : <>
@@ -56,16 +56,15 @@ function Row({ it, last }) {
     </div>
   );
 }
-const HINTS = ["Drag a set onto an FM-1 slot to send it, or up and down to reorder.", "Double-click a set to rename it.", "The small number is its slot on the FM-1, orange while it waits for Sync.", "Your sets are .bln1 files on this computer: Settings, Library folder."];
-export function Library() {
+const HINTS = ["Drag a set onto an FM-1 slot to send it, or up and down to reorder.", "Drop a song on a set to add it.", "Double-click a set to rename it.", "The small number is its slot on the FM-1, orange while it waits for Sync.", "Your sets are .bln1 files on this computer: Settings, Library folder."];
+export function Sets() {
   const drag = useDrag(), [find, setFind] = useState(""), [files, setFiles] = useState(false), n = st.lib.length;
   const q = find.trim().toLowerCase(), rows = q ? st.lib.filter((it) => `${it.name} ${aboutOf(it).songs}`.toLowerCase().includes(q)) : st.lib;
   const into = files || (drag && drag.o.at === "slot" && drag.over && drag.over.k === "lib"), hasFiles = (e) => e.dataTransfer.types.includes("Files");
   return (
     <>
-      <Head k="lib" title="Library"><span className="flex-1" /><Info label="About the library" lines={HINTS} /><span className="tracking-normal text-muted">{n} set{n === 1 ? "" : "s"}</span></Head>
-      {side.lib && <>
-        <section aria-label="Library" data-drop="lib" className={cn("flex shrink-0 flex-col", into && "bg-[#1f1814]")}
+      <Head k="sets" title="Sets"><span className="flex-1" /><Info label="About sets" lines={HINTS} /><span className="tracking-normal text-muted">{n}</span></Head>
+      {side.sets && <section aria-label="Sets" data-drop="lib" className={cn("flex shrink-0 flex-col border-b border-rule", into && "bg-[#1f1814]")}
           onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setFiles(true); } }} onDragLeave={() => setFiles(false)}
           onDrop={(e) => { if (hasFiles(e)) { e.preventDefault(); setFiles(false); importFiles([...e.dataTransfer.files]); } }}>
           <div className="flex shrink-0 gap-1 px-2.5 pb-[5px] pt-[7px]">
@@ -79,8 +78,7 @@ export function Library() {
             {!rows.length && <p className="my-2 text-muted">{q ? "No set matches." : "No sets."}</p>}
             {readyGone().length > 0 && <Btn className="mt-2 h-6 px-1.5 text-[10px] tracking-[.03em]" onClick={readyBack}>Restore ready-made sets</Btn>}
           </div>
-        </section>
-      </>}
+        </section>}
     </>
   );
 }
