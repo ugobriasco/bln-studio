@@ -35,6 +35,9 @@ bln-1's `docs/agents/studio.md`. Here:
 - What the emulator did comes back with each frame (`whenEmu("did")`), and `mirrorApply` puts it in the set and on the panel.
   Such an edit is `edited(true)` / `openPiece(k, true)`: the emulator has it already, so the set isn't sent back.
 - `emuFollow` keeps the emulator on the panel's page meanwhile, and `dongleDo` on the slot and lane chosen with the mouse.
+- A button steps through every tab the panel shows, whatever Setup's Pages says (Ugo, 2026-12-28: HOME didn't come to Drop).
+  The firmware hides nine of them on Basic, where the emulator starts, and takes no Pages from a set: so `pagesAll` in
+  `src/engine/panel.js` turns it to All as the emulator comes on. The set's own Pages is only written by its knob.
 - `st.masked`: values that the app's M and S changed in the copy the emulator plays. Never taken back into the set.
 - An instrument's or the sound-keys window open takes KNOB 1-4, and an instrument's the keys.
 - Live and this exclude each other. An older BLN-1: KNOB 1-4 only (REMOTE 0x40).

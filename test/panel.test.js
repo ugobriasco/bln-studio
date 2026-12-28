@@ -38,6 +38,7 @@ same([...N.ALL].sort(), hidden.sort(), "the pages only Pages All shows");
 same(Object.fromEntries(Object.keys(N.LABELS).map((p) => [p, N.LABELS[p]])), Object.fromEntries(Object.keys(N.LABELS).map((p) => [p, labels[names.indexOf(p)]])),
   "KNOB 1-4's names on every page");
 ok(N.PAGES.every((p) => N.LABELS[p] && N.buttonOf(p)), "every page has its knobs and its button");
+ok(Object.entries(N.BUTTONS).every(([b, { pages }]) => { let at = ""; return [...pages, pages[0]].every((p) => (at = N.press(at, b)) === p); }), "a button pressed again and again shows every page of its, then its first");
 
 // PRESETS, input()'s last branch: the piece (PR 83), and the synth's Level on the Play pages. (A ui.c from before it, where
 // it was Energy, is not compared: the two pull requests may be merged in either order)

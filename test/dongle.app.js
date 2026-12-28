@@ -26,6 +26,16 @@ await run("dongle", { fm1: "wait 900\n" }, async ({ page, js, is, until, link, s
     await fm(`tap ${b}`);
     await is(`studio.st.pn.page === ${JSON.stringify(want)}`, `${b}: ${want}`);
   }
+  // every page's tab is in its button's round, Pages on Basic too (Ugo, 2026-12-28: HOME didn't come to Drop)
+  check(await js("!(studio.st.set.glob.values & 2)"), "the set's Pages is Basic");
+  for (const [b, want] of [["HOME", "Song"], ["HOME", "Key"], ["HOME", "Drop"], ["HOME", "Form"], ["EDIT", "Chords"], ["EDIT", "Walk"], ["GLO", "Set"], ["GLO", "Setup"]]) {
+    await fm(`tap ${b}`);
+    await is(`studio.st.pn.page === ${JSON.stringify(want)}`, `${b}: ${want}`);
+  }
+  await fm("turn K4 1"); await is("(studio.st.set.glob.values & 3) === 1", "Values turned on the FM-1: Pages stays the set's");
+  await fm("turn K3 1"); await is("(studio.st.set.glob.values & 3) === 3", "Pages turned: the set's");
+  await fm("turn K3 -1", "turn K4 -1"); await is("(studio.st.set.glob.values & 3) === 0", "and back");
+  for (const want of ["Form", "Song", "Key", "Drop", "Form"]) { await fm("tap HOME"); await is(`studio.st.pn.page === "${want}"`, `HOME: ${want}`); }
   // what's used is lit
   await fm("press ENV"); await is(`${lit} === "ENV"`, "a button held on the FM-1: lit here, alone"); await shot("dongle-press");
   await fm("release ENV"); await is(`${lit} === ""`, "and let go"); await fm("tap HOME");
