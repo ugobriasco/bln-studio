@@ -4,7 +4,8 @@
 // at once (sendLive, key). The Play synth has no MIDI controller: its encoders are clicked till the emulator says the value.
 import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
-import { BIT, btn, emuOn, fm, hearSoon, key, keysNow, playStop, post, press, sendBtns, whenEmu } from "./emulator.js";
+import { BIT, btn, emuOn, fm, hearSoon, key, keysNow, playStop, post, press, recHere, sendBtns, whenEmu } from "./emulator.js";
+import { recDown, recUp } from "./loop.js";
 import { openPiece, save } from "./library.js";
 import { bump, edited, piece, say, sleep, st, whenOpened } from "./state.js";
 import { SYNTH, TRACKS, trackOff } from "./tracks.js";
@@ -85,15 +86,15 @@ export function pressOctave(name) {
 let padT = 0, long = false;
 export function padDown(n) {
   long = false; clearTimeout(padT); pressed(n, true);
-  if (n === "REC") btn(BIT.REC, true);
+  if (n === "REC") { if (recHere()) recDown(); else btn(BIT.REC, true); }
   if (n === "GLO") padT = setTimeout(() => { long = true; save(); }, 500);
   if (n === "EDIT") padT = setTimeout(() => { long = true; if (st.emuOn) press(BIT.EDIT, 650); else emuOn(); }, 500);
 }
-export function padUp(n) { clearTimeout(padT); pressed(n, !!(fm.btn >> BIT[n] & 1)); if (n === "REC") setTimeout(() => btn(BIT.REC, false), 80); }
+export function padUp(n) { clearTimeout(padT); pressed(n, !!(fm.btn >> BIT[n] & 1)); if (n === "REC") { recUp(false); setTimeout(() => btn(BIT.REC, false), 80); } }
 export function padClick(n, byKeyboard) {
   if (long) { long = false; return; }
   if (n === "PLAY") playStop();
-  else if (n === "REC") { if (!st.emuOn) emuOn(); else if (byKeyboard) press(BIT.REC); }
+  else if (n === "REC") { if (recHere()) recUp(); else if (!st.emuOn) emuOn(); else if (byKeyboard) press(BIT.REC); }
   else showPage(N.press(st.pn.page, n));
 }
 

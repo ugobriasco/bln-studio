@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The Play synth's recording, kept with its song (Ugo, 2026-12-27; model.js's recording). It is made in the emulator, by
-// REC on a Play page, which tells what it has once a pass is done (web_syn in bln-1's web/emu/amb_web.c). Here it goes into
-// the song it was made on, and each song's own is put in as the emulator goes to that song, with the synth's sound.
+// The Play synth's recording, kept with its song (Ugo, 2026-12-27; model.js's recording). REC makes it (loop.js); each song's
+// own is put into the emulator as that goes to the song, with the synth's sound. The emulator tells what it has when that
+// changes there (web_syn in bln-1's web/emu/amb_web.c): the sound, as the knobs are turned.
 import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
 import { post, whenEmu } from "./emulator.js";
+import { act } from "./library.js";
 import { synth } from "./panel.js";
 import { edited, piece, say, st, whenOpened, whenPut } from "./state.js";
 
@@ -47,8 +48,13 @@ whenEmu("syn", (b) => {
 // (the emulator off, or a moment before the set is in it: the panel shows the song's own sound)
 whenOpened(() => { const r = M.recording(piece()); if (r) Object.assign(st.pn.v, soundOf(r)); });
 
-export function dropRecording(p) {
-  M.setRecording(p, null);
-  if (own && own.p === p) putIn(p);
-  edited(true); say("The synth's recording is deleted. Not saved yet.");
+// r: { bars, notes }, a new loop, with the synth's sound as it is; null: none. Undo has the one before
+function change(p, r, msg) {
+  const was = p.studio && p.studio.synth, own1 = own && own.p === p;
+  M.setRecording(p, r && { bars: r.bars, notes: r.notes, sound: { ...(was ? was.sound : {}), ...(own1 ? Object.fromEntries(KNOBS.map((k) => [k, st.pn.v[k]])) : {}), loop: Math.log2(r.bars) } });
+  if (own1) putIn(p);
+  if (p === piece()) st.page.synth = 0;
+  edited(true); act(() => {}, msg, { p, par: {}, studio: { synth: was } });
 }
+export const keepRecording = change;
+export const dropRecording = (p) => change(p, null, "The synth's recording is deleted. Not saved yet.");

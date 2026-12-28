@@ -119,11 +119,25 @@ Ugo, 2026-12-27: "Studio should save songs only in the local machine. Porting se
 - A `.bln1` has one more chunk, `STUD`, JSON: `{ v: 1, songs: [{ .. }] }`, a song's as `piece.studio` (`model.js`). BLN-1 and older
   Studios skip or keep a chunk they don't know, so the files stay `.bln1`. Unknown keys are kept.
 - `M.saveSet` writes it (the disk, no size limit), `M.forFm1` doesn't (the FM-1, the emulator, at most a frame). `fingerprint` ignores it.
-- `synth`: the Play synth's recording and its sound. Made in the emulator: `synth.js` takes it from the worklet's `syn` and puts a
-  song's own in (`synput`) as the emulator goes to that song. bln-1's `docs/agents/play-synth.md` has the other side. At most 48 notes play.
+- `synth`: the Play synth's recording and its sound, made by REC (below). `synth.js` puts a song's own in (`synput`) as the emulator
+  goes to that song, and takes the sound back from the worklet's `syn`. bln-1's `docs/agents/play-synth.md` has the other side. At most 48 notes play.
 - `pings`, `bass`: `{ bars: 2 | 4, more: [step bytes] }`, the bars after the first. The first stays in the set's own values, all an FM-1
   plays. `noteStep`/`setNoteStep` take steps past 15, so the lanes and windows edit them bar by bar. The emulator is given them
   beside the set (`notes`; bln-1's `docs/agents/written-notes.md`). Still one note at a time.
+
+## REC on the Play pages
+
+Ugo, 2026-12-28: "when I press the REC the device listens to the synth piece until the user presses REC again. Then it fits the
+loop in the timeline". The Studio's own: the emulator never sees this REC (`recHere` masks it, the FM-1's too), so its armed /
+one pass / overdub states aren't used, and an FM-1 by itself still records its own way.
+
+- `src/engine/loop.js`: tap, listen (`st.listening`; BLN-1 switched on and played if it wasn't), tap, `fitLoop`. PLAY's stop, another
+  song or set end it as REC does. Held 1 s: the loop deleted. Notes come from the worklet's `played`, with their time.
+- `src/studio/loop.js`, `fitLoop`: to the nearest sixteenth; from the bar of the first note (one in the beat before a bar leads
+  into it: it sits at the loop's end) to REC's bar line, REC half a bar late or more counting that bar; 1, 2 or 4 bars (3: 4 with a
+  rest), longer: the last 4, as many as the engine's loop holds. A step is the sixteenth since PLAY modulo the length, as
+  `en_syn_loop_put` has it, so the loop goes on in time.
+- Over a loop: the notes are added, and the old loop repeated if the new one is longer. Each is one Undo (`synth.js`'s `change`).
 
 ## Sync
 

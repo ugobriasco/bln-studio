@@ -11,13 +11,33 @@ await run("synth", { fm1: "wait 600\n" }, async ({ page, js, is, link, shot, tmp
   const rec = () => js("JSON.stringify(studio.M.recording(studio.st.set.pieces[studio.st.piece]))"), lib = path.join(tmp, "library"), name = await js("studio.st.item.name");
   const hold = async (k, ms) => { const b = await page.locator(`[data-k="${k}"]`).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height - 6); await page.mouse.down(); await sleep(ms); await page.mouse.up(); };
   const pad = (n) => page.click(`[data-pad="${n}"]`);
-  await page.click("[data-track=Synth] button >> nth=0"); check(/REC there keeps it/.test(await page.locator("[data-track=Synth]").innerText()) && await rec() === "null", "the Synth lane: nothing recorded");
+  await page.click("[data-track=Synth] button >> nth=0"); check(/Press REC below/.test(await page.locator("[data-track=Synth]").innerText()) && await rec() === "null", "the Synth lane: nothing recorded");
   await pad("PLAY"); await is("studio.st.playing", "it plays", 12000); await sleep(600);
   check(!await js("studio.st.dirty"), "nothing changed by that");
-  await pad("REC"); await sleep(2600); await hold(3, 350); await sleep(150); await hold(7, 250);
-  await is("studio.M.recording(studio.st.set.pieces[0])", "REC on the Play page: the recording is the song's", 12000);
+  // REC listens, for as long as it takes; REC again: the loop. A first note just before the bar is in it
+  const step = (n) => is(`studio.st.ph.step === ${n}`, `(step ${n + 1})`, 6000);
+  const REC = "studio.M.recording(studio.st.set.pieces[0])";
+  await step(6); await pad("REC"); await is("studio.st.listening && studio.st.listening.on", "REC: it listens"); await shot("synth-listening");
+  await step(14); await hold(3, 250); await sleep(100); await step(7); await hold(7, 250);
+  check(await rec() === "null", "nothing in the song yet"); await step(7); await step(12);
+  await pad("REC");
+  await is(REC, "REC again: the loop is the song's"); check(!await js("studio.st.listening"), "it no longer listens");
   const got = JSON.parse(await rec());
-  check(got.notes.length === 2 && got.notes[1][2] > got.notes[0][2] && got.bars === 2 && await js("studio.st.dirty"), `both notes, two bars, not saved yet (${JSON.stringify(got.notes)})`);
+  check(got.notes.length === 2 && got.notes.some((n) => n[0] % 16 >= 14 || n[0] % 16 === 0) && got.bars === 2 && await js("studio.st.dirty"), `both notes, two bars, not saved yet (${JSON.stringify(got.notes)})`);
+  await is("studio.st.btn >> 11 & 1", "and it loops", 6000); check(await js("studio.st.playing"), "the song never stopped");
+  await page.click("#undo"); check(await rec() === "null", "Undo: none"); await sleep(900); check(await rec() === "null" && await page.locator("#synth-rec").count() === 0, "nor in BLN-1");
+  // recorded again, and more on top; Undo: the one before
+  await step(1); await pad("REC"); await step(4); await hold(3, 200); await step(8); await hold(7, 200); await step(14); await pad("REC"); await is(REC, "a loop again");
+  const one = JSON.parse(await rec()); check(one.bars === 1 && one.notes.length === 2, `one bar (${JSON.stringify(one.notes)})`);
+  await step(1); await pad("REC"); await step(11); await hold(10, 200); await step(14); await pad("REC"); await is(`${REC}.notes.length === 3`, "over it: added");
+  const three = JSON.parse(await rec()).notes.map(String); check(one.notes.every((n) => three.includes(String(n))), "its own stay"); await shot("synth-added");
+  await page.click("#undo"); check(await rec() === JSON.stringify(one), "Undo: as it was");
+  await step(1); await pad("REC"); await step(8); await pad("REC"); await is("/No notes were played/.test(studio.st.msg.text)", "REC twice, nothing played: said"); check(await rec() === JSON.stringify(one), "the loop as it was");
+  const at = await page.locator('[data-pad="REC"]').boundingBox(); await page.mouse.move(at.x + 20, at.y + 10); await page.mouse.down(); await sleep(1200); await page.mouse.up(); check(await rec() === "null", "REC held: deleted");
+  await page.click("#undo"); await page.click("#undo"); check(await rec() === "null", "Undo twice: before the recording"); 
+  await js(`(() => { studio.M.setRecording(studio.st.set.pieces[0], ${JSON.stringify(got)}); studio.st.dirty = true; })()`);
+  await js("document.querySelectorAll('#timeline [role=tab]')[1].click()"); await sleep(1200); await js("document.querySelectorAll('#timeline [role=tab]')[0].click()"); await sleep(1200); await js("studio.st.dirty = true");
+  await page.click("[data-track=Synth] button >> nth=0");
   check(await page.locator("#synth-rec").count() === 1, "shown on its lane"); await shot("synth-recorded");
   await page.locator("#pn-knobs [role=slider]").nth(1).focus(); for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowUp"); await sleep(1200);
   const cut = await js("studio.st.pn.v.cut"), now = JSON.parse(await rec());
