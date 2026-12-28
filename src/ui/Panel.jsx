@@ -4,6 +4,7 @@
 import { dongles } from "../engine/device.js";
 import { ctx, fourKnobs, heldName, inUse, keyDown, keyUp, leftKnobs, letGoHeld, octaveOf, padClick, padDown, padUp, pressOctave, showPage, turnPage } from "../engine/panel.js";
 import { toggleRemote } from "../engine/remote.js";
+import { recHere } from "../engine/emulator.js";
 import { piece, st, useStudio } from "../engine/state.js";
 import { showFm1 } from "../engine/side.js";
 import * as N from "../studio/panel.js";
@@ -48,13 +49,13 @@ function HwKnob({ name, id, k, big }) {
   );
 }
 const PAD = "flex h-8 flex-col items-center justify-center rounded-md border border-[#4a4d52] bg-[#2e3135] px-0.5 text-[11px] font-semibold uppercase leading-[1.15] tracking-[.06em] text-[#e8e8ea] enabled:hover:border-ink disabled:opacity-40 low:h-[27px]";
-const PAD_HELP = { PLAY: "Play / stop", REC: "Dub hold: the echo repeats what it holds; held, only while held. On the Play pages: the loop", EDIT: "Chords, Walk; held: the next chord", GLO: "Set, Setup; held: save" };
+const PAD_HELP = { PLAY: "Play / stop", REC: "Dub hold: the echo repeats what it holds; held, only while held", EDIT: "Chords, Walk; held: the next chord", GLO: "Set, Setup; held: save" };
 function Pad({ n }) {
-  const d = N.BUTTONS[n], on = n === N.buttonOf(st.pn.page) || (n === "PLAY" && st.playing) || (n === "REC" && st.emuOn && !!st.emuRec), press = inUse(n);
+  const d = N.BUTTONS[n], loop = n === "REC" && recHere(), on = n === N.buttonOf(st.pn.page) || (n === "PLAY" && st.playing) || (n === "REC" && (loop ? !!st.listening : st.emuOn && !!st.emuRec)), press = inUse(n);
   return (
-    <button type="button" data-pad={n} data-press={press || undefined} title={PAD_HELP[n] || d.pages.join(", ")} onClick={(e) => padClick(n, !e.detail)}
+    <button type="button" data-pad={n} data-press={press || undefined} title={loop ? "Listens to what you play; again: that's the song's loop. Held: the loop deleted" : PAD_HELP[n] || d.pages.join(", ")} onClick={(e) => padClick(n, !e.detail)}
       onPointerDown={() => padDown(n)} onPointerUp={() => padUp(n)} onPointerLeave={() => padUp(n)} onPointerCancel={() => padUp(n)} className={cn(PAD, on && "border-accent bg-accent text-[#111]", press && PRESSED)}>
-      {n}<small className={cn("text-[9px] font-normal normal-case tracking-normal text-muted", (on || press) && "text-[#111]")}>{d ? d.about : n === "PLAY" ? "stop" : "hold"}</small></button>
+      {n}<small className={cn("text-[9px] font-normal normal-case tracking-normal text-muted", (on || press) && "text-[#111]")}>{d ? d.about : n === "PLAY" ? "stop" : loop ? (st.listening ? "listening" : "loop") : "hold"}</small></button>
   );
 }
 function Octave() {

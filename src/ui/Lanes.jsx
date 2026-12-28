@@ -97,7 +97,7 @@ function Recording({ r, k }) {
   );
 }
 function Lane({ p, t, k }) {
-  if (t.synth) { const r = M.recording(p); return r ? <Recording r={r} k={k} /> : <Says title="The Play synth: its page and keys, below" onClick={() => pickTrack(k)}>Played by hand on the keys below. REC there keeps it with the song</Says>; }
+  if (t.synth) { const r = M.recording(p); return st.listening && st.listening.p === p ? <Says className="text-accent" title="Play the synth's keys, below" onClick={() => pickTrack(k)}>Listening. REC again to loop what you played</Says> : r ? <Recording r={r} k={k} /> : <Says title="The Play synth: its page and keys, below" onClick={() => pickTrack(k)}>Press REC below, play, press REC again: it loops</Says>; }
   if (t.lane !== undefined) return M.drumBars(p) ? <DrumSteps p={p} t={t} />
     : <Says hush={t.lane > 0} title="Write the drums yourself: 1 bar from a plain pattern" onClick={() => { M.setDrumBars(p, 1); edited(); }}>{t.lane ? "Click to write them" : "BLN-1 plays the drums. Click to write them"}</Says>;
   if (t.sound === 0) return <ChordSteps p={p} />;

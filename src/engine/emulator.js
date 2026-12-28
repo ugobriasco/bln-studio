@@ -3,6 +3,7 @@
 // open set after every edit; its buttons and keys are pressed as masks.
 import { trying } from "../studio/clips.js";
 import * as M from "../studio/model.js";
+import { keysMode } from "../studio/panel.js";
 import { clockLoop } from "./clock.js";
 import { bump, say, sleep, st, whenEdited, whenOpened } from "./state.js";
 import { partOf, TRACKS, trackOff } from "./tracks.js";
@@ -23,7 +24,9 @@ export const post = (m, transfer = []) => { if (node) node.port.postMessage(m, t
 export const keysNow = () => keyMask;
 // the FM-1 as its controls (remote.js): on, the buttons and keys down there. They are pressed beside the ones pressed here
 export const fm = { on: false, btn: 0, keys: 0 };
-export const sendBtns = (more = 0) => post({ type: "buttons", mask: btnMask | fm.btn | more }), sendKeys = () => { const mask = keyMask | fm.keys; post({ type: "keys", mask }); for (const f of hooks.keys) f(mask); };
+// (REC on the Play pages is the Studio's own, loop.js: not pressed there)
+export const recHere = () => keysMode(st.pn.page) === "synth";
+export const sendBtns = (more = 0) => post({ type: "buttons", mask: (btnMask | fm.btn | more) & ~(recHere() ? 1 << BIT.REC : 0) }), sendKeys = () => { const mask = keyMask | fm.keys; post({ type: "keys", mask }); for (const f of hooks.keys) f(mask); };
 export const sound = () => ears;                   // (an AnalyserNode on all it plays, or null)
 export function btn(bit, down) { const m = down ? btnMask | 1 << bit : btnMask & ~(1 << bit); if (m !== btnMask) { btnMask = m; sendBtns(); } }
 export function key(k, down) { const m = down ? keyMask | 1 << k : keyMask & ~(1 << k); if (m !== keyMask) { keyMask = m; sendKeys(); } }
@@ -134,6 +137,11 @@ export async function playStop() {
   wantPlay = true;                                 // (off: switched on first, then played as its set is in: hear)
   await emuOn();
 }
-export function startPlaying() { if (st.emuOn && !st.playing) { wantPlay = true; press(BIT.PLAY); } }
+export function startPlaying() {
+  if (!st.emuOn || st.playing) return;
+  const soon = pressT + 250 - performance.now();   // (PLAY just pressed, to stop: still down there, and a press now would be lost)
+  if (soon > 0) { setTimeout(startPlaying, soon); return; }
+  wantPlay = true; press(BIT.PLAY);
+}
 export function playPressed() { wantPlay = !st.playing; pressT = performance.now(); }   // (PLAY pressed on the FM-1)
 export function waitForPlay() { if (st.playing && !wantPlay) press(BIT.PLAY); }          // (it plays as it boots)

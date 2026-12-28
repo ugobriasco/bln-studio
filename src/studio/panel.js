@@ -75,7 +75,7 @@ export const LIVE = {
   crush: { lo: 0, hi: 100, def: 0, text: offNum, said: "CRUSH", help: "Clean, to bitcrushed lo-fi" },
   res: { lo: 0, hi: 100, def: 30, text: String, said: "RESO", help: "The filter's resonance" },
   sync: { lo: 0, hi: 3, def: 0, text: (v) => SYNCS[v], names: SYNCS, said: "SYNC", help: "Off: at once. Else on the groove's next step" },
-  loop: { lo: 0, hi: 2, def: 1, text: (v) => LOOPS[v], names: LOOPS, said: "LOOP", help: "REC's loop: 1, 2 or 4 bars" },
+  loop: { lo: 0, hi: 2, def: 1, text: (v) => LOOPS[v], names: LOOPS, said: "LOOP", help: "The loop's length. REC sets it to what you played" },
   level: { lo: 0, hi: 100, def: 60, text: String, said: "LEVEL", help: "The synth against the rest" },
   // (Ugo, 2026-12-27) Play 2's filter kind and Env, Play 3's envelope: amb.c's syn_apply, ui.c's knob_text
   filt: { lo: 0, hi: 3, def: 0, text: (v) => FILTS[v], names: FILTS, said: "FILTER", help: "Low-pass, Band-pass, High-pass, Notch" },
