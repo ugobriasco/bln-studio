@@ -1,10 +1,16 @@
 # BLN Studio
 
-Design sets for [BLN-1](https://github.com/ugobriasco/bln-1), hear them, and play them on the M-VAVE FM-1. A desktop
-app for macOS, Windows and Linux.
+Design techno sets for [BLN-1](https://github.com/ugobriasco/bln-1), hear them, and play them on the M-VAVE FM-1. A free,
+open-source desktop app.
 
-BLN-1 itself runs inside it, so you hear a set without an FM-1, and it works offline. To try the idea in a browser first,
-there is a free demo: [Learn](https://ugobriasco.github.io/bln-1/learn/).
+![BLN Studio: a set's songs and the library on the left, the lanes of the open song in the middle with the FM-1's panel below, the filter and envelope on the right](docs/img/app.png)
+
+BLN-1 is a Berlin techno firmware for the FM-1, a small desktop synth. It runs inside the app too, so you can make and hear
+sets without an FM-1, and offline. To try the idea in a browser first, there is a demo:
+[Learn](https://ugobriasco.github.io/bln-1/learn/).
+
+**Work in progress.** The Mac app is the one with downloads. On Windows and Linux you
+[run it from the source](#run-it-from-the-source); Windows hasn't been tried yet.
 
 ## Install it on a Mac
 
@@ -14,18 +20,16 @@ there is a free demo: [Learn](https://ugobriasco.github.io/bln-1/learn/).
 3. macOS blocks it the first time, as it isn't signed with an Apple developer account. Go to System Settings > Privacy &
    Security, scroll down, and press **Open Anyway**.
 
-4. Press **Set up updates** in the bar and paste a GitHub token, as this repository is private.
-   [Make one here](https://github.com/settings/personal-access-tokens/new): only the repository `bln-studio`, permission
-   Contents: Read-only. When it expires, the button comes back.
-
-From then on it updates itself. When a new version is ready, **Restart to update** shows in the bar; it also installs when
-you quit. To look for one yourself: Settings > **About BLN Studio**, which also shows the version you have.
+From then on it updates itself, to the newest build of this repository and not only to releases. When a new version is
+ready, **Restart to update** shows in the bar; it also installs when you quit. To look for one yourself: Settings > **About BLN Studio**, which also shows the version you have.
 
 ## Run it from the source
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
+git clone https://github.com/ugobriasco/bln-studio.git
+cd bln-studio
 npm install
 npm start
 ```
@@ -122,11 +126,22 @@ A synth loop is kept with its song here. The FM-1 can't store one yet.
 
 Changes are kept when you press **Save** (Ctrl+S, or Cmd+S on a Mac). The app asks before it closes with unsaved ones.
 
+## Problems and ideas
+
+[Open an issue](https://github.com/ugobriasco/bln-studio/issues). Say which version you have (Settings > **About BLN
+Studio**) and which system. What the FM-1 itself does wrong belongs in
+[BLN-1's issues](https://github.com/ugobriasco/bln-1/issues).
+
+To change the code, start with [docs/agents/studio.md](docs/agents/studio.md), which says how it's built, and run `npm test`
+before a pull request.
+
 ## Licence
 
-GPL-3.0-only, see [LICENSE](LICENSE). The emulator is BLN-1's firmware, a fork of
-[DUB-1](https://github.com/sbegueria/fm1-dub) by sbegueria, itself a fork of
-[AMB-1](https://github.com/charlesvestal/fm1-amb) by Charles Vestal. The fonts are under the SIL Open Font License
-([public/licences/fonts.txt](public/licences/fonts.txt)).
+Copyright (C) 2026 Ugo Briasco. Free software under the GNU General Public License, version 3 only: see [LICENSE](LICENSE).
+It comes with no warranty.
 
-For how it's built, see [docs/agents/studio.md](docs/agents/studio.md).
+The BLN-1 inside it is a fork of [DUB-1](https://github.com/sbegueria/fm1-dub) by sbegueria, itself a fork of
+[AMB-1](https://github.com/charlesvestal/fm1-amb) by Charles Vestal. [LICENSING.md](LICENSING.md) says where each part
+comes from, with the fonts and libraries used.
+
+M-VAVE and FM-1 are trademarks of their respective owners. BLN Studio is not affiliated with M-VAVE.
