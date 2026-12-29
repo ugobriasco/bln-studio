@@ -2,8 +2,8 @@
 
 Ugo, 2026-12-27: a tag makes the `.dmg`; every push to main makes a version `v0.0.1-<hash>`; the installed app updates
 itself, with no reinstalling. No Apple developer account. One
-repo only, and it stays private: the builds are its own releases, and the app fetches them with a read-only token that
-the user pastes in once.
+repo only: the builds are its own releases. The repo was private at first, so the app can also fetch them with a read-only
+token. On 2026-12-29 Ugo decided to make it public, which needs none.
 
 ## What CI does
 
@@ -19,7 +19,7 @@ the user pastes in once.
 - A hash doesn't sort, so `build` (2 x the commits up to it, + 1 for a tag) orders the builds. It is in the app's own
   `package.json` (as `buildNumber`: electron-builder keeps `build` for itself) and in `latest.json`. So never rewrite main's history, and tag only commits on main.
 - `CSC_FOR_PULL_REQUEST`: else electron-builder doesn't sign on a pull request, not even ad hoc, and the updater refuses the build.
-- Mac minutes come out of Ugo's private allowance at 10x Linux. Don't add Mac jobs lightly. No Actions artifacts are
+- Actions minutes are free while the repo is public. Private, a Mac one costs 10x Linux, out of Ugo's allowance, and he won't pay for more. No Actions artifacts are
   uploaded: their storage quota has been hit before. The builds are release files instead: `main-build` keeps only the
   newest, and a tag removes the older releases' `.zip`s (their `.dmg`s stay).
 
@@ -29,10 +29,11 @@ the user pastes in once.
   `build`. So everyone who installed the app gets main's builds.
 - It checks the size and SHA-256, unpacks with `ditto`, checks bundle id, version and `codesign --verify`, then shows
   **Restart to update** in the bar. Never a dialog by itself: someone may be playing.
-- The token: none in the app. **Set up updates** in the bar (state `locked`) asks for a fine-grained one, Contents
+- The token: only for a private repo. **Set up updates** in the bar (state `locked`) asks for a fine-grained one, Contents
   read-only on bln-studio. It is a file, `github-token`, in the app's user data folder, mode 600. Not in the Keychain: that
   asks again after each update, as each build's ad-hoc signature is another app to it.
-- If the repo is made public, it works without a token and nothing need change.
+- Public, it works without a token. But one saved earlier is still sent, and once it expires GitHub answers 401 and the app
+  is `locked` again: delete `github-token`, or paste a new one.
 - An asset redirects to a storage host that must not get the token. Node's `fetch` drops it on the way, Electron's
   `net.fetch` doesn't (`update.mac.js` checks).
 - The swap is two renames in `will-quit`. If it fails, the old app stays, and `failed.json` keeps that build from being
