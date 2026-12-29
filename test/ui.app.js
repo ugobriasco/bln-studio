@@ -166,12 +166,12 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
 
   // the sidebar: its sections one under the other, each as tall as what's in it, folded, kept
   const gaps = () => js(`(() => { const r = [...document.querySelector("aside").children].filter((e) => e.offsetHeight > 8).map((e) => e.getBoundingClientRect()); return r.slice(1).every((x, i) => Math.abs(x.top - r[i].bottom) < 2); })()`);
-  const whole = () => js(`[...document.querySelectorAll("aside section, #timeline, #slots")].every((e) => e.scrollHeight <= e.clientHeight + 2)`), lib = page.locator("section[aria-label=Library]"), head = (t) => page.click(`aside button[aria-expanded] >> text="${t}"`);
+  const whole = () => js(`[...document.querySelectorAll("aside section, #timeline, #slots")].every((e) => e.scrollHeight <= e.clientHeight + 2)`), lib = page.locator("section[aria-label=Sets]"), head = (t) => page.click(`aside button[aria-expanded] >> text="${t}"`);
   check(await gaps() && await whole() && await lib.count() === 1 && await page.locator("#timeline").count() === 1, "one block, nothing between, every section whole");
-  await head("Library"); check(await lib.count() === 0 && await gaps(), "the library folded"); await page.click("[title='Fold the sidebar']"); await shot("sidebar-folded");
+  await head("Sets"); check(await lib.count() === 0 && await gaps(), "the sets folded"); await page.click("[title='Fold the sidebar']"); await shot("sidebar-folded");
   await page.reload(); await is("window.studio && studio.st.set", "opened again", 15000); check(await page.locator("[aria-label='Sidebar, folded']").count() === 1, "still folded"); await page.click("[aria-label='Open the sidebar']");
-  check(await lib.count() === 0 && await page.locator("#timeline").count() === 1, "and as it was laid out"); await head("Library");
-  await page.hover("[aria-label='About the library']"); check(await page.locator("[role=tooltip]").count() === 1, "a hint under the i"); await page.mouse.move(700, 300);
+  check(await lib.count() === 0 && await page.locator("#timeline").count() === 1, "and as it was laid out"); await head("Sets");
+  await page.hover("[aria-label='About sets']"); check(await page.locator("[role=tooltip]").count() === 1, "a hint under the i"); await page.mouse.move(700, 300);
 
   // unsaved: closing asks; nothing else is let in or out
   check(await js(`navigator.permissions.query({ name: "midi", sysex: true }).then((p) => p.state)`) === "granted", "MIDI with SysEx allowed");

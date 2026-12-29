@@ -23,7 +23,7 @@ function add(c, name, msg, before = undefined) {   // before: the clip it goes a
   const x = { id: C.newId(), kind: c.kind, name: nameOf(name), ...c };
   act((d) => { d.clips.splice(before ? d.clips.findIndex((y) => y.id === before) : before === null ? d.clips.length : 0, 0, x); d.sel = sel(x.id); }, msg(x.name));
   st.clipsOf = "all";
-  if (side.slim || !side.clips) lay({ slim: false, clips: true });
+  if (side.slim || !side.lib || !side.clips) lay({ slim: false, lib: true, clips: true });
   bump(); show(x.id);
   return x;
 }
