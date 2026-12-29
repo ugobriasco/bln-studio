@@ -16,4 +16,5 @@ BLN-1 site: a free demo of the Studio, meant to guide people through the FM-1.
 - The app and the Learn page don't have to match. A feature goes over to Learn only when Ugo asks, by hand.
 - Run `npm test` before a commit. Do not tag unless asked: a tag `vX.Y.Z` is a release. A merge to main reaches every installed app.
 - Keep text in the app short: a `title` on the control, not a sentence on the page.
-- GPL-3.0-only. Keep licence headers.
+- GPL-3.0-only. Keep licence headers. A package whose code ends up in the page goes in `public/licences/` and `LICENSING.md`.
+- This repository is public: no private details in code, commits or pull requests.
