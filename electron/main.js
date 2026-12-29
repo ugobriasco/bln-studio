@@ -3,7 +3,7 @@
 // and wasm load as on a site. The page talks to nothing but the FM-1: Web MIDI is the only thing allowed. Its library is a
 // folder on the disk (library.js). The app itself asks GitHub for a newer build (update.js).
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from "electron";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { library } from "./library.js";
@@ -26,11 +26,12 @@ async function serve(request) {
 const { buildNumber: build, updates } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8"));
 const page = () => BrowserWindow.getAllWindows()[0];
 let up = null, restarting = false;
-// (Node's fetch, not net.fetch: that one sends the token on to the host GitHub redirects to)
 function startUpdates() {
   if (!app.isPackaged || process.platform !== "darwin" || !Number.isInteger(build)) return;
+  rmSync(path.join(app.getPath("userData"), "github-token"), { force: true });   // (kept while the repository was private, until 2026-12-29)
   up = updater({ fetch, updates, build, id: "com.ugobriasco.bln-studio", bundle: path.resolve(app.getPath("exe"), "../../.."),
-    dir: path.join(app.getPath("userData"), "updates"), tokenFile: path.join(app.getPath("userData"), "github-token"), tell: (s) => page()?.webContents.send("update", s) });
+    dir: path.join(app.getPath("userData"), "updates"), channelFile: path.join(app.getPath("userData"), "update-channel"), dev: app.getVersion().includes("-"),
+    tell: (s) => page()?.webContents.send("update", s) });
   setTimeout(up.check, 5000); setInterval(up.check, 60 * 60e3);
   app.on("will-quit", () => { up.install(); if (restarting) app.relaunch({ args: [] }); });
 }
@@ -92,7 +93,7 @@ else {
     ipcMain.on("update-restart", restart);
     ipcMain.handle("about", () => ({ version: app.getVersion(), updates: !!up }));
     ipcMain.handle("update-check", () => up?.check(true));
-    ipcMain.handle("update-token", async (_, text) => { if (!up || typeof text !== "string") return; await up.check(); up.setToken(text.trim()); await up.check(true); });
+    ipcMain.handle("update-channel", (_, channel) => up?.setChannel(channel));
     openLibrary();
     open();
     startUpdates();

@@ -1,9 +1,9 @@
 # Releases and updates (agent notes)
 
 Ugo, 2026-12-27: a tag makes the `.dmg`; every push to main makes a version `v0.0.1-<hash>`; the installed app updates
-itself, with no reinstalling. No Apple developer account. One
-repo only: the builds are its own releases. The repo was private at first, so the app can also fetch them with a read-only
-token. On 2026-12-29 Ugo decided to make it public, which needs none.
+itself, with no reinstalling. No Apple developer account. One repo
+only: the builds are its own releases, public since 2026-12-29. (Private before that, with a token in the app; the app
+deletes one it finds.)
 
 ## What CI does
 
@@ -25,17 +25,15 @@ token. On 2026-12-29 Ugo decided to make it public, which needs none.
 
 ## How the app updates (`electron/update.js`)
 
-- 5 s after the start and every hour it reads `latest.json` of the last release and of `main-build` through GitHub's API, and takes the higher
-  `build`. So everyone who installed the app gets main's builds.
+- 5 s after the start and every hour it reads `latest.json` and takes the highest `build`, if it's above its own. Plain
+  release downloads, not GitHub's API, which allows 60 requests an hour without a login.
+- Where it looks is the channel, chosen in Settings > About BLN Studio (Ugo, 2026-12-29): **Releases only**, the last
+  release; **Dev**, that and `main-build`. Kept in `update-channel` in the app's user data folder. Written at the first start:
+  Dev if that build was one of main, else Releases.
+- From Dev to Releases never goes back to an older build: a library may have been written by the newer one. The app stays
+  as it is until the next release, and says so.
 - It checks the size and SHA-256, unpacks with `ditto`, checks bundle id, version and `codesign --verify`, then shows
   **Restart to update** in the bar. Never a dialog by itself: someone may be playing.
-- The token: only for a private repo. **Set up updates** in the bar (state `locked`) asks for a fine-grained one, Contents
-  read-only on bln-studio. It is a file, `github-token`, in the app's user data folder, mode 600. Not in the Keychain: that
-  asks again after each update, as each build's ad-hoc signature is another app to it.
-- Public, it works without a token. But one saved earlier is still sent, and once it expires GitHub answers 401 and the app
-  is `locked` again: delete `github-token`, or paste a new one.
-- An asset redirects to a storage host that must not get the token. Node's `fetch` drops it on the way, Electron's
-  `net.fetch` doesn't (`update.mac.js` checks).
 - The swap is two renames in `will-quit`. If it fails, the old app stays, and `failed.json` keeps that build from being
   fetched again until "Check for updates" is pressed (Settings > About BLN Studio, `ui/About.jsx`; the app menu opens the same).
 - Not Electron's `autoUpdater`: Squirrel.Mac takes an update only if its signature meets the running app's requirement,

@@ -62,12 +62,15 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   check(await siren.getAttribute("aria-valuenow") !== s0, "a sound key's knob turned by the arrow keys"); await shot("sound-keys"); await page.click("#rack-keys [data-close]");
 
   // About: the version; the update's one button, as main tells how it stands
-  const told = (s) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows()[0].webContents.send("update", x), s), says = (t) => is(`document.getElementById("about-update").textContent.includes(${JSON.stringify(t)})`, `About: "${t}"`);
+  const told = (s) => app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows()[0].webContents.send("update", x), { channel: "releases", ...s }), says = (t) => is(`document.getElementById("about-update").textContent.includes(${JSON.stringify(t)})`, `About: "${t}"`);
   await page.click("#about"); check(await page.textContent("#about-version") === await app.evaluate(({ app }) => app.getVersion()), "About BLN Studio: the app's version");
   await says("doesn't update itself"); check(await page.isDisabled("#about-do"), "not from GitHub: nothing to check");
   await js("studio.st.about.updates = true"); await told({ step: "", version: "", error: "" }); await page.click("#about-do"); await says("newest version");
   await told({ step: "downloading", version: "9.9.9", error: "" }); await says("Downloading version 9.9.9"); check(await page.isDisabled("#about-do"), "and nothing to press meanwhile");
   await told({ step: "ready", version: "9.9.9", error: "" }); await says("9.9.9 is ready"); check(await page.textContent("#about-do") === "Restart to update", "ready: restart"); await shot("about");
+  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler("update-channel"); ipcMain.handle("update-channel", (_, c) => { globalThis.channel = c; }); });
+  check(await page.getAttribute("#about-channel >> text=Releases only", "aria-pressed") === "true", "the releases only"); await page.click("#about-channel >> text=Dev");
+  check(await app.evaluate(() => globalThis.channel) === "dev", "or Dev: main is told");
   await told({ step: "", version: "", error: "" }); await page.click("#rack-about [data-close]");
 
   // the panel: a page, a knob by the wheel, dragged, double-clicked; the scale's keys

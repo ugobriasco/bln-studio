@@ -9,7 +9,7 @@
   "private": true,
   "type": "module",
   "main": "electron/main.js",
-  "updates": "https://api.github.com/repos/ugobriasco/bln-studio/releases/",
+  "updates": "https://github.com/ugobriasco/bln-studio/releases/",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@fontsource/barlow-semi-condensed": "^6.0.1",
