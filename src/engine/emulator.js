@@ -99,9 +99,11 @@ export const emuPower = () => (node ? emuOff() : emuOn());
 
 // what it plays: the open set, on its open song, with M and S applied (levels, drum lanes): never saved
 let format = M.FORMAT;
+// a range of bars played round and round (timeline.js): what it does to the copy, and to the synth's recording
+export const shape = { song: null, synth: null, wait: null };
 function hearBytes() {
   const s = M.clone(st.set), p = s.pieces[st.piece], was = p.par.slice(), test = st.trying;
-  if (test) trying(p, test.clip, test.part, test.was);
+  if (test) trying(p, test.clip, test.part, test.was); else if (shape.song) shape.song(p);
   TRACKS.forEach((t, k) => {
     if (!(test ? partOf(t) !== test.part : trackOff(k))) return;
     if (t.level !== undefined) p.par[t.level] = 0;
@@ -113,6 +115,8 @@ function hearBytes() {
   return { bytes: M.forFm1(s, format), more };
 }
 async function hear() {
+  if (!node || !st.set) return;
+  if (shape.wait) await shape.wait();
   if (!node || !st.set) return;
   let bytes, more;
   try { ({ bytes, more } = hearBytes()); } catch (e) { say(e.message, true); return; }

@@ -110,15 +110,11 @@ export function chordChoices(p) {
   if (play === "Walk" && !out.includes("walk")) out.push("walk");
   return out;
 }
-export function soundingChord(p) {                  // the Loop chord the emulator is on (Change × the bar); null while stopped
-  if (!p || !(st.emuOn && st.playing) || st.emuBars === null || M.chordPlay(p) !== "Loop") return null;
-  const step = changeBars(p), events = loopEvents(p);
-  if (!events.length) return null;
-  const at = (i) => ({ index: i, name: slotName(events[i]), slot: events[i].slot });
-  if (!step) return at(0);
-  let b = Math.floor(st.emuBars / 16) % (loopLength(events) * step);
-  for (let i = 0; i < events.length; i++) { const len = events[i].bars * step; if (b < len) return at(i); b -= len; }
-  return null;
+// the Loop chord that sounds, as the emulator told it (timeline.js); null while stopped
+export function soundingChord(p) {
+  if (!p || !(st.emuOn && st.playing) || M.chordPlay(p) !== "Loop") return null;
+  const events = loopEvents(p), i = st.chordNow ? st.chordNow.ev : 0;
+  return events[i] ? { index: i, name: slotName(events[i]), slot: events[i].slot } : null;
 }
 export const chordPage = (p) => Math.min(st.page.chord, Math.max(0, chordChoices(p).length - 1));
 export function chordShown(p) {

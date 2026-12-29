@@ -7,6 +7,7 @@ import * as M from "../studio/model.js";
 import { playStop, recHere, startPlaying, whenEmu } from "./emulator.js";
 import { dropRecording, keepRecording } from "./synth.js";
 import { bump, piece, say, sleep, st, whenOpened } from "./state.js";
+import { setLoop } from "./timeline.js";
 
 const HOLD = 1000, LATE = 120;                     // (LATE: the last notes played are told with a frame to come)
 let turn = 0;                                      // (a REC after this one, or what ended it: what waits here is over)
@@ -15,6 +16,7 @@ async function listen() {
   if (st.trying) { say("Stop the clip first.", true); return; }
   const p = piece(), mine = ++turn;
   if (!p) return;
+  if (st.loop) setLoop(false);                     // (what is played is fitted to the song's bars, not the range's)
   st.listening = { p, evs: [], now: -1, on: false };
   bump();
   if (!st.emuOn) await playStop(); else startPlaying();

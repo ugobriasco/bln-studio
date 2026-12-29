@@ -2,7 +2,7 @@
 import { createRoot } from "react-dom/client";
 import { typeDown, typeUp } from "./engine/instrument.js";
 import { libLoad, openItem, save } from "./engine/library.js";
-import { fm } from "./engine/emulator.js";
+import { fm, whenEmu } from "./engine/emulator.js";
 import { letGoKey, synth } from "./engine/panel.js";
 import { dg, mir } from "./engine/remote.js";
 import { bump, say, st } from "./engine/state.js";
@@ -25,4 +25,4 @@ window.addEventListener("beforeunload", (e) => { if (st.dirty) e.preventDefault(
 createRoot(document.getElementById("root")).render(<App />);
 await libLoad().catch((e) => say("Your library could not be opened: " + e.message, true));
 if (!st.set && (st.lib[0] || st.ready[0])) openItem(st.lib[0] || st.ready[0]);
-window.studio = { st, bump, M, synth, mir, fm, dg };           // (for the tests, and for looking at it in the console)
+window.studio = { st, bump, M, synth, mir, fm, dg, whenEmu };         // (for the tests, and for looking at it in the console)

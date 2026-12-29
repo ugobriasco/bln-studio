@@ -125,15 +125,38 @@ ported in a song", and "the user, by playing around is always able to save a cli
 - Files: `Clips/<name>.json` in the library's folder, their order in `library.json`. Changed by hand, they count at the next start.
 - Not on Noise: a song can't take a written noise.
 
-## Written pings and bass on the lanes
+## The grid
 
-Ugo, 2026-12-28: "I cannot prolongue a bass note to the next bar by draging it". The bass lane took clicks only; now both are
-`NoteBars` (`Lanes.jsx`), and in the window's roll a note already there can be held longer too (`noteAt`, `stretch`).
+Ugo, 2026-12-28: "I still dont like the grid. I would like to have it much more ableton with a much more intuitive bar range
+selection and better visualization of accords used in bass, chord and synth". Of three mocks, 2026-12-29: "l like the
+Alternative A - ideally the swimmlines are collapsable".
 
-- Dragging a note's right edge past the lane's (or the roll's) right end goes on into the next bar, where the part has one.
-  A part of one bar stops at its end: only a clip makes it longer.
-- The edge is found from the pointer's place, not from an element: at 21 px a step, the gap between notes would miss it.
-- BLN-1's own bass is grey there; the first press writes the bar, and a drag goes on with that note.
+- `src/studio/timeline.js`: the sums, no state. A song has no timeline of its own: parts of 1, 2 or 4 bars go round under its
+  chords. `lay` makes one: the Loop's chords for as long as Change says, till all of it comes round (8 bars at least).
+  `items`/`putItems` give every part one shape, for `duplicate`, `clear`, `looped`.
+- `src/engine/timeline.js`: the view (`st.view`), the bars selected (`st.range`), Loop, the chords' names, where BLN-1 is.
+  `src/engine/songact.js`: `changeSong`, a change that Undo takes back.
+- `src/ui/Timeline.jsx`: what is over the lanes. `src/ui/Lanes.jsx`: the lanes. Which are open: `side.js` (`laneBass` ..), kept.
+- Pings and bass are drawn on the chord they sound over, as they are stored from its root; the synth's stay. A drag
+  finds its note from the pointer's place, not from an element; a repeat changes the note it repeats.
+- Where BLN-1 picks the chords (Walk, a walk slot) the rows show the key's chord till one sounds, and notes are named by degree.
+
+Where it is, and which chord sounds:
+
+- The emulator tells sixteenths since PLAY and each chord as it goes to it (`played`, 0xb0). Every set sent begins the chords
+  again (amb.c's `en_regrow`), so neither can be had from the count alone: `went` matches the chord told to its block.
+- It tells a written chord's root and 7th chord, whatever its type (amb.c's `voice_chord`), so blocks match by root and kind.
+- `shape.song` turns the Loop's slots in the copy sent so that an edit goes on from the chord sounding, not from the first.
+  Not in dongle mode: what the FM-1 changes there is taken back into the song.
+
+Loop, the bars selected played round and round:
+
+- BLN-1 has no such thing. `shape.song` changes the copy sent (`loopSong`): parts cut to those bars, chords in the slots, Endless.
+  `shape.synth` does it for the recording. The song isn't touched, nothing of it is saved or goes to the FM-1.
+- The bar count runs on in BLN-1, so the parts are turned by it (`base`). Over a chord change a new set begins on an even bar of
+  the range, else the 2 bars of a change wouldn't fit. `shape.wait` holds a set back at the end of a bar.
+- `whyNot` says what can't go round: 3 bars against parts of 2 or 4, a change an odd number of bars in, more than 16 bars.
+- REC ends it: a recording is fitted to the song's bars.
 
 ## What only the Studio keeps
 
@@ -145,7 +168,7 @@ Ugo, 2026-12-27: "Studio should save songs only in the local machine. Porting se
 - `synth`: the Play synth's recording and its sound, made by REC (below). `synth.js` puts a song's own in (`synput`) as the emulator
   goes to that song, and takes the sound back from the worklet's `syn`. bln-1's `docs/agents/play-synth.md` has the other side. At most 48 notes play.
 - `pings`, `bass`: `{ bars: 2 | 4, more: [step bytes] }`, the bars after the first. The first stays in the set's own values, all an FM-1
-  plays. `noteStep`/`setNoteStep` take steps past 15, so the lanes and windows edit them bar by bar. The emulator is given them
+  plays. `noteStep`/`setNoteStep` take steps past 15, so the windows edit them bar by bar. The emulator is given them
   beside the set (`notes`; bln-1's `docs/agents/written-notes.md`). Still one note at a time.
 
 ## REC on the Play pages
@@ -177,7 +200,7 @@ uncommitted changes, or a wasm older than the firmware. Build the wasm first wit
 
 - `model.test.js`, `panel.test.js`, `library.test.js`: Node only. `panel.test.js` compares the panel with bln-1's `ui.c`.
 - `shape.test.js`: Node only; the filter's curve against amb.c's filter run on sines, the voices against amb.c.
-- `clips.test.js`, `songs.test.js`: Node only, clips and their files, the library's songs. `*.app.js`: the real app driven by Playwright. `ui`, `clips` and `songs` alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
+- `clips.test.js`, `songs.test.js`, `timeline.test.js`: Node only, clips and their files, the library's songs, the grid's sums. `*.app.js`: the real app driven by Playwright. `ui`, `clips`, `songs`, `grid` and `gridloop` (it listens to what plays) alone; `dongle`, `live`, `instrument`, `sets` against bln-1's host
   simulator standing in for an FM-1 (`hostlink.js`). One alone: `node test/live.app.js`. `SHOTS=folder` keeps screenshots.
 
 The FM-1 parts need a bln-1 checkout at `../bln-1` (or `BLN1=path`) with `build/host/amb_host_bln` (`host/build_host.sh`

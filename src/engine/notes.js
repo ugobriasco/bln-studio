@@ -20,10 +20,13 @@ export function writtenCells(p, tr) {
   });
 }
 export const bassCells = (p) => (isWritten(p, "Bass") ? writtenCells(p, "Bass") : M.bassHome(p, st.page.bass).cells);
-export function homeNotes(p) {                    // BLN-1's own bass bar, as M.noteList has yours
-  const out = [];
-  M.bassHome(p, st.page.bass).cells.forEach((c, s) => { if (c.attack) out.push({ s, len: 1, b: M.NOTE_ROOT + c.semi }); else if (c.tie && out.length) out[out.length - 1].len++; });
-  return out;
+export function allHome(p) {                       // BLN-1's own bass, all its bars (a riff's 2 or 4), as M.noteList has yours
+  const bars = M.bassHome(p, 0).bars;
+  return Array.from({ length: bars }, (_, b) => {
+    const out = [];
+    M.bassHome(p, b).cells.forEach((c, s) => { if (c.attack) out.push({ s: 16 * b + s, len: 1, b: M.NOTE_ROOT + c.semi }); else if (c.tie && out.length) out[out.length - 1].len++; });
+    return out;
+  }).flat();
 }
 export function strikeCells(p) {
   if (isWritten(p, "Chord")) return writtenCells(p, "Chord");
@@ -38,8 +41,8 @@ export const homeBars = (p, key) => (key === "noise" ? 2 : M.bassHome(p, 0).bars
 
 export function writeHome(p, tr) {                 // the picture on the lane becomes yours (Pings: the root on 1)
   if (tr === "Pings") M.setNoteStep(p, tr, 0, M.NOTE_ROOT + 12);
-  else for (const [s, c] of (tr === "Bass" ? M.bassHome(p, st.page.bass).cells : strikeCells(p)).entries())
-    M.setNoteStep(p, tr, s, tr === "Chord" ? (c.attack ? 1 : 0) : c.attack ? M.NOTE_ROOT + c.semi : c.tie ? M.NOTE_TIE : 0);
+  else if (tr === "Bass") M.setNoteList(p, tr, allHome(p), M.bassHome(p, 0).bars);
+  else for (const [s, c] of strikeCells(p).entries()) M.setNoteStep(p, tr, s, c.attack ? 1 : 0);
   st.wrote = performance.now();
   edited();
 }
