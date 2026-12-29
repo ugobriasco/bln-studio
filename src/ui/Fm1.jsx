@@ -9,7 +9,7 @@ import { clearAll, clearSlot, isSel, renameSlot, slots } from "../engine/slots.j
 import { bump, st } from "../engine/state.js";
 import * as M from "../studio/model.js";
 import { Btn, cn } from "./bits.jsx";
-import { aboutOf } from "./Library.jsx";
+import { aboutOf } from "./Sets.jsx";
 import { Head, Info, NameInput } from "./Section.jsx";
 
 const TONE = { work: "bg-white", set: "bg-[#a5a39d]", new: "bg-accent", prep: "bg-[repeating-linear-gradient(-45deg,#77797d_0_2px,#26282c_2px_4px)]", free: "bg-well" };
@@ -40,7 +40,7 @@ function Slot({ x }) {
 }
 function Foot({ all }) {
   const drag = useDrag(), n = all.filter((x) => x.changed).length, pick = st.sel && st.sel.at === "slot" ? st.sel.id : -1, btn = "h-[30px] border-[#6d7076] text-[10px] tracking-[.03em]";
-  if (drag && drag.o.at !== "lane") { const z = drag.over && drag.over.k === "bin"; return <div data-drop="bin" className={cn("flex flex-1 items-center justify-center border-2 border-dashed border-[#c4c3bf] bg-well font-semibold text-[#c4c3bf]", z && "border-[#ff7a47] text-[#ff7a47]")}>{drag.o.at === "slot" ? "Drop to empty the slot" : drag.o.at === "clip" ? "Drop to delete the clip" : "Drop to delete the set"}</div>; }
+  if (drag && drag.o.at !== "lane") { const z = drag.over && drag.over.k === "bin"; return <div data-drop="bin" className={cn("flex flex-1 items-center justify-center border-2 border-dashed border-[#c4c3bf] bg-well font-semibold text-[#c4c3bf]", z && "border-[#ff7a47] text-[#ff7a47]")}>{drag.o.at === "slot" ? "Drop to empty the slot" : drag.o.at === "clip" ? "Drop to delete the clip" : drag.o.at === "song" ? "Drop to delete the song" : drag.o.at === "piece" ? "Drop to take it out of the set" : "Drop to delete the set"}</div>; }
   if (st.asking) return (
     <div id="asking" title={st.asking.about} className="flex min-w-0 flex-1 flex-col justify-center bg-black px-2 text-[11px] leading-[14px]"><b className="truncate">{st.asking.title}</b>{st.asking.about && <span className="truncate text-[#ff9a73]">On the FM-1: GLO yes, others no</span>}</div>);
   const what = (x) => `${x.i + 1}: ${x.to ? x.to.name : `${x.is.name} deleted`}`;

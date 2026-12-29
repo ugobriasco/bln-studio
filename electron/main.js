@@ -45,9 +45,10 @@ function libraryDir() {
   return path.join(music, DEV ? "BLN Studio dev" : "BLN Studio");
 }
 function openLibrary() {
-  const lib = library(libraryDir()), answer = (what, f) => ipcMain.handle(what, (_, x) => { try { return { ok: f(x) }; } catch (e) { return { error: e.message }; } });
-  answer("library-load", () => ({ ...lib.load(), dir: lib.dir }));
+  const lib = library(libraryDir()), songs = library(path.join(lib.dir, "Songs")), answer = (what, f) => ipcMain.handle(what, (_, x) => { try { return { ok: f(x) }; } catch (e) { return { error: e.message }; } });
+  answer("library-load", () => ({ ...lib.load(), dir: lib.dir, songs: songs.load() }));
   answer("library-write", (change) => lib.write(change));
+  answer("library-songs", (change) => songs.write(change));
   answer("library-clips", (list) => lib.clips(list));
   ipcMain.on("library-show", () => shell.openPath(lib.dir));
 }

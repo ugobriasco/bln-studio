@@ -48,7 +48,7 @@ export function Clips() {
   const small = "h-6 px-[5px] text-[10px] tracking-[.03em]";
   return (
     <>
-      <Head k="clips" title="Clips" open={open}><span className="flex-1" /><Info label="About clips" lines={HINTS} /><span className="tracking-normal text-muted">{all.length}</span></Head>
+      <Head k="clips" title="Clips" open={open} className="bg-ground pl-5"><span className="flex-1" /><Info label="About clips" lines={HINTS} /><span className="tracking-normal text-muted">{all.length}</span></Head>
       {open && <section aria-label="Clips" data-drop="clips" className={cn("flex shrink-0 flex-col border-b border-rule", lane && "bg-[#1f1814]", lane && drag.over && "bg-[#33211a]")}>
         <div className="flex gap-1 px-2.5 pb-[5px] pt-[7px]">
           {choosing ? <>{Object.entries(KINDS).map(([k, name]) => <Btn key={k} title={ABOUT[k]} onClick={() => { setChoosing(false); newClip(k); }} className={cn(small, "flex-1 border-accent bg-accent text-[#111]")}>{name}</Btn>)}

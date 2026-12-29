@@ -19,12 +19,12 @@ export const st = {
   about: { version: "", updates: false }, update: { step: "", version: "", error: "" }, looked: false,   // (the app's own: electron/update.js; looked: asked for, and answered)
   msg: { text: "", err: false }, ask: null, readyFailed: false,
   // what's open: the library's item, the set, its piece; rev counts the edits
-  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], libDir: "", ready: [],
+  item: null, set: null, piece: 0, dirty: false, rev: 0, lib: [], songs: [], libDir: "", ready: [],
   // the clips (clips.js), those shown ("all" or a kind), the one in its window and its bar; what's tried there: { clip, part, was: it played }
   clips: [], clipsOf: "all", clip: null, clipBar: 0, trying: null, heardAny: "",
   // REC on a Play page, listening to the synth (loop.js): { p: the song, evs, now, on }
   listening: null,
-  // the row chosen in the sidebar ({ at: "lib" | "clip", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
+  // the row chosen in the sidebar ({ at: "lib" | "song" | "clip", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
   sel: null, past: [],
   // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)
   track: 0, bar: 0, page: { bass: 0, pings: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,

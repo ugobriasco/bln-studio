@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The library (items: model.js's newItem; files in a folder on the disk: electron/library.js), and the set open: opened, saved,
-// renamed. The ready-made sets are put in it once, and are sets like any other from there (Ugo, 2026-12-27). What's done
+// The library, sets and songs (items: model.js's newItem; files in a folder on the disk: electron/library.js), and the set open:
+// opened, saved, renamed. Every set's songs are among the library's (studio/songs.js; what one does with them: songs.js). The ready-made sets are put in it once, and are sets like any other from there (Ugo, 2026-12-27). What's done
 // to the library or the FM-1's slots goes through act(), so Undo takes it back.
 import { readClip } from "../studio/clips.js";
 import * as M from "../studio/model.js";
+import * as S from "../studio/songs.js";
 import { bump, edited, onOpen, partPut, say, st } from "./state.js";
 import { closeWindow } from "./windows.js";
 
@@ -27,7 +28,8 @@ export async function libLoad() {
   st.ready = await readyLoad();
   const disk = await window.disk.load(), old = await before(), has = (list, x) => list.some((y) => y.id === x.id);
   st.libDir = disk.dir;
-  st.lib = written = disk.sets;
+  st.lib = written.lib = disk.sets;
+  st.songs = written.songs = disk.songs.sets;
   st.clips = disk.clips.map(readClip).filter(Boolean);
   const found = [];                                // (.bln1 files put in the folder by hand; what isn't a set is left alone)
   for (const { file, bytes } of disk.found) try { found.push({ ...M.newItem(bytes, `found in the folder: ${file}`), file }); } catch { /* not one */ }
@@ -36,6 +38,11 @@ export async function libLoad() {
   const add = st.ready.filter((r) => !had.includes(r.id) && !has(all, r) && !prints.has(M.fingerprint(r.bytes))).map(fromReady);
   await keep([...all, ...add], { had: [...new Set([...had, ...st.ready.map((r) => r.id)])] });
   localStorage.setItem(MOVED, "1");
+  // the songs: put in the folder by hand; those of every set, the first time; from then on those of a set new here
+  const { found: files, had: filled } = disk.songs, mine = [];
+  for (const { file, bytes } of files) { const s = S.songsIn(bytes); if (s.length === 1) mine.push({ ...S.songItem(bytes, s[0].p.name || file.replace(/\.[^.]*$/, ""), `found in the folder: ${file}`, [...mine, ...st.songs]), file }); }
+  const have = [...mine, ...st.songs], more = S.missing(have, filled.length ? [...found, ...add] : st.lib);
+  if (mine.length || more.length || !filled.length) await keep([...have, ...more], { had: ["all"] }, "songs");
   bump();
 }
 async function readyLoad() {
@@ -48,12 +55,14 @@ async function readyLoad() {
 
 // ---------------------------------------------------------------- the library changed
 // st.lib is a new array of the same items (an item changed is a new object): what differs is written to the disk
-let writing = Promise.resolve(), written = [];     // (written: the items as the disk has them. A write that failed is made up for by the next)
-function keep(lib, more = {}) {
-  st.lib = lib;
+let writing = Promise.resolve();
+const written = { lib: [], songs: [] };            // (the items as the disk has them. A write that failed is made up for by the next)
+function keep(list, more = {}, what = "lib") {     // what: "lib", the sets, or "songs"
+  st[what] = list;
   const p = writing.then(async () => {
-    await window.disk.write({ put: lib.filter((x) => !written.includes(x)), del: written.filter((x) => !lib.some((y) => y.id === x.id)).map((x) => x.id), order: lib.map((x) => x.id), ...more });
-    written = lib;
+    const was = written[what];
+    await window.disk[what === "lib" ? "write" : "songs"]({ put: list.filter((x) => !was.includes(x)), del: was.filter((x) => !list.some((y) => y.id === x.id)).map((x) => x.id), order: list.map((x) => x.id), ...more });
+    written[what] = list;
   });
   writing = p.catch(() => {});
   return p;
@@ -70,27 +79,31 @@ export function keepClips(list) {
   st.clips = list;
   writing = writing.then(() => window.disk.clips(list)).catch((e) => say("Your clips could not be written: " + e.message, true));
 }
-// f changes a copy of { lib, clips, want, sel }; msg says what was done; song: a part of the open set's that was changed with it
-// ({ p, par: { value: as it was }, studio: { key: as it was } })
+// f changes a copy of { lib, songs, clips, want, sel }; msg says what was done; song: a part of the open set's that was changed with it
+// ({ p, par: { value: as it was }, studio: { key: as it was } }), or its songs as they were ({ pieces, piece })
 export function act(f, msg, song = null) {
-  const { lib, clips, want, sel } = st, d = { lib: [...lib], clips: [...clips], want: want && [...want], sel };
+  const { lib, songs, clips, want, sel } = st, d = { lib: [...lib], songs: [...songs], clips: [...clips], want: want && [...want], sel };
   f(d);
-  st.past = [...st.past, { lib, clips, want, sel, msg, song }].slice(-50);
+  d.songs = S.withThese(d.songs, S.missing(d.songs, d.lib.filter((x) => x.origin !== "new" && !lib.some((y) => y.id === x.id))));   // (a set new here brings its songs)
+  st.past = [...st.past, { lib, songs, clips, want, sel, msg, song }].slice(-50);
   put(d); say(msg);
 }
-function put({ lib, clips, want, sel }) {
+const differ = (a, b) => a.length !== b.length || a.some((x, i) => x !== b[i]);
+function put({ lib, songs, clips, want, sel }) {
   const was = st.lib;
   Object.assign(st, { want, sel });
-  if (clips.length !== st.clips.length || clips.some((x, i) => x !== st.clips[i])) keepClips(clips);
+  if (differ(clips, st.clips)) keepClips(clips);
+  if (differ(songs, st.songs)) keep(songs, {}, "songs").catch(notKept);
   if (st.open.clip && !clips.some((c) => c.id === st.clip)) closeWindow("clip");
-  if (lib.length !== was.length || lib.some((x, i) => x !== was[i])) { keep(lib).catch(notKept); follow(was); }
+  if (differ(lib, was)) { keep(lib).catch(notKept); follow(was); }
 }
 export function undo() {
   const p = st.past[st.past.length - 1];
   if (!p) return;
   st.past = st.past.slice(0, -1);
   put(p);
-  if (p.song) {
+  if (p.song && p.song.pieces) { st.set.pieces = p.song.pieces; st.piece = p.song.piece; onOpen(); edited(); }
+  else if (p.song) {
     const { p: x, par, studio } = p.song;
     for (const [i, v] of Object.entries(par)) x.par[i] = v;
     x.studio = { ...x.studio, ...studio };
@@ -131,7 +144,7 @@ export function tried(f) { try { return f(); } catch (e) { say(e.message, true);
 // ---------------------------------------------------------------- the set open
 export function openItem(item) {
   try {
-    st.set = M.openSet(item.bytes);
+    st.set = M.openSet(item.bytes); S.mark(st.set);
     st.past = st.past.filter((x) => !x.song);      // (the songs they changed are gone)
     st.item = item; st.piece = 0; st.dirty = false; st.bar = 0; st.rev++;
     onOpen();
@@ -145,9 +158,13 @@ export async function save() {
     const mine = inLib(st.item.id), name = set.name || st.item.name;
     const item = mine ? { ...M.commit(mine, bytes), name } : M.newItem(bytes, st.item.origin || "ready-made", name);
     const into = (lib) => (lib.some((x) => x.id === item.id) ? lib.map((x) => (x.id === item.id ? item : x)) : [item, ...lib]);
-    for (const p of st.past) p.lib = into(p.lib);  // (Undo never takes back what was saved)
+    const mySongs = S.savedSongs(st.songs, set);
+    S.mark(set);
+    for (const p of st.past) { p.lib = into(p.lib); p.songs = S.withThese(p.songs, mySongs); }   // (Undo never takes back what was saved)
     st.item = item;
-    await keep(into(st.lib));
+    const kept = keep(into(st.lib));
+    if (mySongs.length) await keep(S.withThese(st.songs, mySongs), {}, "songs");
+    await kept;
     if (st.set === set && st.rev === rev) st.dirty = false;   // (something turned meanwhile: that isn't saved yet)
     say(mine ? `Saved “${name}” (version ${item.versions.length + 1}; earlier ones kept).` : `Saved “${name}” in your library.`);
   } catch (e) { say(e.message, true); }

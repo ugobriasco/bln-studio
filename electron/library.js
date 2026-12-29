@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The library on the computer's disk (Ugo, 2026-12-27): a folder of .bln1 files, one a set, that one can open, copy and back
 // up. Beside them library.json (their order and what a .bln1 doesn't say), "Earlier versions", "Deleted", and "Clips": a .json file
-// each (src/studio/clips.js), their order in library.json.
+// each (src/studio/clips.js), their order in library.json. The songs are a folder like it in this one, "Songs", with its own of all
+// that: a .bln1 a song (src/studio/songs.js).
 //   All of it is written at once, not awaited (the files are a few KB): quitting never cuts a write short. Each file is written
 //   beside its place and then put there, and library.json after the files it names: stopped anywhere, no set is lost.
 //   What's done in the folder by hand counts at the next start: a set put there, renamed, replaced or taken away.
@@ -130,7 +131,7 @@ export function library(dir) {
         for (const v of s.versions) after.push(() => drop(path.join(OLD, v.file)));
       }
       const place = new Map(order.map((id, i) => [id, i]));
-      const next = { about: "BLN Studio's library: the order of the sets here, and where they came from. The sets are the .bln1 files.", had: had || now.had, clips: now.clips,
+      const next = { about: "BLN Studio's library: the order of what is here, and where it came from. The sets, or songs, are the .bln1 files.", had: had || now.had, clips: now.clips,
         sets: [...sets.values()].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || 0) };
       put(INDEX, JSON.stringify(next, null, 1));
       now = next;
