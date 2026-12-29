@@ -4,7 +4,7 @@
 // changes there (web_syn in bln-1's web/emu/amb_web.c): the sound, as the knobs are turned.
 import * as M from "../studio/model.js";
 import * as N from "../studio/panel.js";
-import { post, whenEmu } from "./emulator.js";
+import { post, shape, whenEmu } from "./emulator.js";
 import { act } from "./library.js";
 import { synth } from "./panel.js";
 import { edited, piece, say, st, whenOpened, whenPut } from "./state.js";
@@ -15,14 +15,15 @@ const clampLive = (k, v) => { const d = N.LIVE[k]; return Number.isFinite(v) ? M
 const soundOf = (r) => Object.fromEntries(KNOBS.map((k) => [k, k === "loop" ? Math.log2(r.bars) : clampLive(k, r.sound[k])]));
 
 function putIn(p) {
-  const r = M.recording(p), sound = r ? soundOf(r) : null, events = r ? M.recEvents(r) : [];
+  const r = M.recording(p), cut = shape.synth && shape.synth(r), sound = r ? soundOf(r) : null, events = r ? M.recEvents(cut || r) : [];
   id = id % 255 + 1;
-  own = { p, id, events: String(events) };
-  const b = Uint8Array.from([id, events.length, ...KNOBS.map((k) => (sound ? sound[k] : 0)), ...events.flat()]);
+  own = { p, id, events: String(events), cut: !!cut };          // (cut: only the bars that go round, timeline.js)
+  const b = Uint8Array.from([id, events.length, ...KNOBS.map((k) => (!sound ? 0 : k === "loop" && cut ? Math.log2(cut.bars) : sound[k])), ...events.flat()]);
   if (sound) { Object.assign(st.pn.v, sound); Object.assign(synth.known, sound); }
   post({ type: "synput", id, knobs: !!sound, bytes: b.buffer }, [b.buffer]);
 }
 whenPut((p) => { if (own && own.p === p) putIn(p); });
+export const putAgain = () => { if (own && own.p) putIn(own.p); };
 // a clip tried on the synth (clips.js): r, a recording that is no song's; null: the song's own again
 export function tryRecording(p, r) {
   if (r) { const x = { studio: { synth: r } }; putIn(x); own.p = null; own.tried = true; } else if (own && own.tried) putIn(p);
@@ -37,6 +38,7 @@ whenEmu("syn", (b) => {
   if (!own || b[0] !== own.id || !own.p || !st.set || !st.set.pieces.includes(own.p)) return;
   const p = own.p, was = M.recording(p), sound = Object.fromEntries(KNOBS.map((k, i) => [k, b[2 + i]])), bars = 1 << sound.loop;
   const events = Array.from({ length: b[1] }, (_, i) => [b[HEAD + 2 * i], b[HEAD + 2 * i + 1]]), same = String(events) === own.events;
+  if (own.cut) { if (!same || !was) return; sound.loop = Math.log2(was.bars); M.setRecording(p, { ...was, sound: { ...was.sound, ...sound } }); if (JSON.stringify(was) !== JSON.stringify(M.recording(p))) edited(true); return; }
   own.events = String(events);
   if (!events.length) { if (was) { M.setRecording(p, null); edited(true); say("The synth's recording is gone. Not saved yet."); } return; }
   const notes = same && was ? was.notes : M.recNotes(bars, events);

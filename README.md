@@ -40,6 +40,23 @@ It lands in `release/`, for the system you run it on: a `.dmg` on a Mac, an inst
 The app isn't signed with a developer certificate, so macOS and Windows may warn the first time you open it on another
 computer.
 
+## The grid
+
+The open song, bar by bar: its chords on top, and under them a lane for each part.
+
+- **Select bars**: drag over the numbers or over any lane, or click a chord. Drag an end to change it, Esc for none.
+- **Loop** plays only those bars, round and round. It changes nothing in the song.
+- Click a lane's name to choose the part, then **Duplicate**, **Clear** or **+ Clip** for the bars selected. On Chord you can pick
+  another chord for them.
+- Every note shows its name. The rows of the chord sounding are tinted, and a note outside that chord is dashed. **R 3 5**
+  shows its place in the chord instead.
+- Double-click a lane to add or remove a note. Drag a note to move it, drag its right end to hold it longer. On the drums and
+  the chord's strikes, one click does: on, accent, off.
+- The small triangle closes a lane to a thin strip. **Close all** and **Open all** do it for every lane.
+- **−** and **+** zoom, as does Ctrl and the wheel. **Fit** shows the bars selected.
+
+Bright notes are written, dim ones are repeats, grey ones are what BLN-1 plays by itself.
+
 ## Frequency
 
 On the right, over Evolution: the filter and envelope of the chord or the synth, whichever lane you choose.
@@ -53,7 +70,7 @@ On the right, over Evolution: the filter and envelope of the chord or the synth,
 A clip is a drum pattern, a run of chords or a line of notes to use again in any song. They are in the sidebar, under your
 library.
 
-- **+ Clip** on a lane keeps what it plays, also while the music goes on. For a part BLN-1 plays by itself you get the last
+- **+ Clip**, over the lanes, keeps what the chosen part plays, also while the music goes on. For a part BLN-1 plays by itself you get the last
   4 bars. You can also drag the lane's name into Clips, or press **New** for an empty one.
 - Drag a clip onto a lane, or onto a song of the set. The song gets a copy, in its own key and with its own sounds, so
   changing the clip later leaves the song as it is. **Undo** takes it back.

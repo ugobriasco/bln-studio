@@ -7,9 +7,10 @@ import * as M from "../studio/model.js";
 import { chordName } from "./chords.js";
 import { emuOn, hearSoon, hearNow, playStop, whenEmu } from "./emulator.js";
 import { heard, wasHeard } from "./heard.js";
-import { act, keepClips, tried } from "./library.js";
+import { act, keepClips } from "./library.js";
 import { lay, side } from "./side.js";
-import { bump, partPut, piece, say, st, whenOpened } from "./state.js";
+import { changeSong } from "./songact.js";
+import { bump, piece, say, st, whenOpened } from "./state.js";
 import { tryRecording } from "./synth.js";
 import { closeWindow, openWindow, whenClosed } from "./windows.js";
 
@@ -53,8 +54,8 @@ const change = (id, f, msg) => act((d) => { const i = d.clips.findIndex((x) => x
 const byItself = (part) => !C.clipOfSong(piece(), part);
 export const canTake = (part) => !byItself(part) || wasHeard(part);
 export const takeTip = (part, name) => (!canTake(part) ? (part === "synth" ? "Play something on its keys first" : "Press Play first: then what BLN-1 played can be kept") : `Keep ${part === "drums" ? "the drums" : name} as a clip${byItself(part) ? ": the last 4 bars played" : ""}`);
-export function takeClip(part, before) {
-  const p = piece(), own = C.clipOfSong(p, part), c = own || heard(part);
+export function takeClip(part, before, only = null) {   // only: some bars of it, a copy of the song with no more in that part
+  const p = piece(), own = C.clipOfSong(only || p, part), c = own || heard(part);
   if (!c) { say("Nothing of it was heard yet: let it play a bar.", true); return null; }
   if (own && c.kind === "chords" && !c.hits && !C.strikesOf(p)) { const h = heard(part); if (h) c.hits = h.hits; }   // (its chords written, the strikes BLN-1's: as it last struck them)
   return add(c, part === "synth" ? `${songName(p)} synth` : `${songName(p)} ${C.PARTS[part]}`, (n) => `Kept “${n}”${own ? "" : ": the last bars played"}.`, before);
@@ -63,21 +64,10 @@ export function takeClip(part, before) {
 // ---------------------------------------------------------------- into a song
 export const homeOf = (c) => (c.from && C.FITS[c.kind].includes(c.from) ? c.from : C.FITS[c.kind][0]);
 export const intoTip = (c, part = homeOf(c), p = piece()) => (p ? `put it in ${songName(p)}'s ${C.PARTS[part]}` : "open a set first");
-export const intoSong = (c, part = homeOf(c), p = piece()) => tried(() => {
-  if (!p) return;
-  const par = p.par.slice(), kept = p.studio;
-  try {
-    const more = C.putClip(p, c, part);
-    const was = { p, par: {}, studio: {} };
-    par.forEach((v, i) => { if (v !== p.par[i]) was.par[i] = v; });
-    for (const k of new Set([...Object.keys(kept), ...Object.keys(p.studio)])) if (kept[k] !== p.studio[k]) was.studio[k] = kept[k];
-    act(() => {}, `“${c.name}” is in ${songName(p)}'s ${C.PARTS[part]} now.${more && ` ${more}`}`, was);
-  } catch (e) { p.par = par; p.studio = kept; throw e; }
-  const { msg } = st;
-  if (p === piece()) { st.bar = 0; if (st.page[part] !== undefined) st.page[part] = 0; }
-  partPut(p);
-  st.msg = msg; bump();
-});
+export function intoSong(c, part = homeOf(c), p = piece()) {
+  if (p && p === piece()) { st.bar = 0; if (st.page[part] !== undefined) st.page[part] = 0; }
+  changeSong(p, () => { const more = C.putClip(p, c, part); return `“${c.name}” is in ${songName(p)}'s ${C.PARTS[part]} now.${more && ` ${more}`}`; }, true);
+}
 
 // ---------------------------------------------------------------- its window
 export function editClip(c) { stopTrying(); st.clip = c.id; st.clipBar = 0; openWindow("clip"); }

@@ -27,6 +27,9 @@ export const st = {
   // the row chosen in the sidebar ({ at: "lib" | "clip", id } or { at: "slot", id: 0..7 }), and what Undo goes back to (library.js's act)
   sel: null, past: [],
   // the lanes: the track chosen (TRACKS), the drums' bar shown, the bar or chord a grey lane shows, M and S (never saved)
+  // the grid's timeline (timeline.js): the bars in view, the bars selected ([from, to) or null), played round and round, the view
+  // going along; the chord sounding ({ i: its block, -1 none of them, name })
+  view: { from: 0, n: 4 }, range: null, loop: false, follow: true, chordNow: null,
   track: 0, bar: 0, page: { bass: 0, pings: 0, noise: 0, chord: 0, synth: 0 }, mute: new Set(), solo: -1, wrote: 0,
   // the instrument's window: its sound (M.SOUNDS) and page, the chord slot and the notes held on its keys, REC
   sound: 0, rackPage: 0, notes: "", slot: 0, held: [], rec: false, recHeld: {}, lastNote: "", lastSemi: 0, lit: new Set(), own0: 0,

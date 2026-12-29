@@ -16,24 +16,26 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   await page.click("#timeline [role=tab] >> nth=1"); check(await js("studio.st.piece") === 1, "a song clicked opens");
   await page.dblclick("#timeline [role=tab] >> nth=1"); await page.keyboard.type("Nacht"); await page.keyboard.press("Enter");
   check(await js("studio.st.set.pieces[1].name") === "Nacht" && await js("studio.st.dirty"), "double-clicked: renamed");
-  await page.click("[data-track=Kick] >> text=Click to write them"); check(await steps("Kick", "on") === 4, "the drums written: a kick on the four");
-  const step = page.locator("[data-track=Rim] button[title^='Rim bar 1 step 3:']");
-  await step.click(); await step.click(); check(await steps("Rim", "accent") === 1, "a step clicked twice: an accent");
-  await step.click(); check(await steps("Rim", "accent") + await steps("Rim", "on") === 0, "three times: gone");
-  // the bass on its lane: grey till clicked; then a note's right edge holds it longer, past the bar's end into the next one
+  // (a lane shows 4 bars; what it does at a step of them, and to a note)
+  const at = async (t, s, y = null) => { const l = page.locator(`[data-track=${t}] [data-bars]`); await l.scrollIntoViewIfNeeded(); const r = await l.boundingBox(); return [r.x + s * r.width / 64, y ?? r.y + r.height / 2]; };
+  await page.mouse.click(...await at("Kick", 5.5)); check(await steps("Kick", "on") === 4, "the drums written: a kick on the four");
+  const step = async () => page.mouse.click(...await at("Rim", 2.5));
+  await step(); await step(); check(await steps("Rim", "accent") === 1, "a step clicked twice: an accent");
+  await step(); check(await steps("Rim", "accent") + await steps("Rim", "on") === 0, "three times: gone");
+  // the bass on its lane: grey till changed; then a note's right edge holds it longer, past the bar's end into the next one
   const S1 = "studio.st.set.pieces[1]", bassNotes = () => js(`studio.M.noteList(${S1}, "Bass").map((n) => [n.s, n.len]).join(" ")`);
   const put = (list, bars) => js(`(() => { studio.M.setNoteList(${S1}, "Bass", ${JSON.stringify(list.map(([s, len]) => ({ s, len, b: 64 })))}, ${bars}); studio.bump(); })()`);
-  const pull = async (from, to) => { const r = await page.locator("[data-notes=Bass]").boundingBox(), x = (s) => r.x + s * r.width / 16, y = r.y + r.height / 2; await page.mouse.move(x(from), y); await page.mouse.down(); await page.mouse.move(x(to), y, { steps: 8 }); await page.mouse.up(); };
+  const midOf = async () => { await at("Bass", 0); const r = await page.locator("[data-track=Bass] [data-step]").first().boundingBox(); return r.y + r.height / 2; };
+  const pull = async (from, to) => { const y = await midOf(); await page.mouse.move(...await at("Bass", from, y)); await page.mouse.down(); await page.mouse.move(...await at("Bass", to, y), { steps: 8 }); await page.mouse.up(); };
   check(await steps("Bass", "home") > 0, "the bass BLN-1 plays: grey");
-  const own = await steps("Bass", "home"); await page.locator("[data-track=Bass] [data-step=home]").first().click({ position: { x: 4, y: 8 } });
-  check(await js(`studio.M.written(${S1}, "Bass")`) && await steps("Bass", "on") === own, "a grey bass note clicked: the bar written, none gone"); await sleep(450);
+  const own = await steps("Bass", "home"); await at("Bass", 0); const grey = await page.locator("[data-track=Bass] [data-step=home]").first().boundingBox(); await page.mouse.dblclick(grey.x + 3, grey.y + grey.height / 2);
+  check(await js(`studio.M.written(${S1}, "Bass")`) && await steps("Bass", "on") === own, `a grey bass note double-clicked: its bars written, none gone (${own}, ${await steps("Bass", "on")}, ${await bassNotes()})`);
   await put([[0, 2], [6, 1], [12, 1]], 1); await pull(6.9, 9.5); check(await bassNotes() === "0,2 6,4 12,1", `a bass note's right edge dragged: held longer (${await bassNotes()})`); await shot("bass-held");
   await pull(9.9, 7.5); check(await bassNotes() === "0,2 6,2 12,1", "and back: shorter");
   await pull(12.2, 10.2); check(await bassNotes() === "0,2 6,2 10,1", "dragged by its middle: moved");
-  await put([[14, 1], [20, 2]], 2); await pull(14.9, 17.5); check(await bassNotes() === "14,4 20,2", `past the lane's end: held into bar 2 (${await bassNotes()})`);
-  await page.hover("[data-track=Bass]"); await page.click("[data-track=Bass] button[title='Bar 2']"); check(await steps("Bass", "on") === 2, "bar 2 shows the rest of it"); await shot("bass-bar-2");
-  await pull(1.9, 0.5); check(await bassNotes() === "14,3 20,2", "its end dragged there too"); await page.click("[data-track=Bass] button[title='Bar 1']");
-  await pull(15.9, 14.5); check(await bassNotes() === "14,1 20,2", "and from bar 1 back into bar 1");
+  await page.click("#undo"); check(await bassNotes() === "0,2 6,2 12,1", "Undo: where it was"); await pull(28.2, 26.2); check(await bassNotes() === "0,2 6,2 10,1", "a repeat dragged: the note it repeats");
+  await put([[14, 1], [20, 2]], 2); await pull(14.9, 17.5); check(await bassNotes() === "14,4 20,2", `past its bar's end: held into bar 2 (${await bassNotes()})`);
+  await pull(17.9, 14.5); check(await bassNotes() === "14,1 20,2", "and back into bar 1");
 
   // an instrument's window: the roll, the computer's keys, the chord's own
   await open("Bass"); await page.click("text=BLN-1 plays it");
@@ -43,9 +45,10 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   const cell = async (s, semi) => { const b = await page.locator(`#nt-roll [data-s='${s}'][data-semi='${semi}']`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   await page.mouse.move(...await cell(2, 7)); await page.mouse.down(); await page.mouse.move(...await cell(5, 7), { steps: 6 }); await page.mouse.up();
   check(JSON.stringify(await js(`[2, 3, 4, 5, 6].map((s) => studio.M.noteStep(studio.st.set.pieces[1], "Pings", s))`)) === "[71,127,127,127,0]", "the roll: a note, dragged to hold");
-  const bar = await page.locator("[data-notes=Pings] [title]").boundingBox(), w = bar.width / 4;
+  await page.click("[data-fold=Pings]");
+  const bar = await page.locator("[data-notes=Pings] [data-step=on]").first().boundingBox(), w = bar.width / 4;
   await page.mouse.move(bar.x + 10, bar.y + 8); await page.mouse.down(); await page.mouse.move(bar.x + 10 + 3 * w, bar.y + 8, { steps: 5 }); await page.mouse.up();
-  check(await js(`studio.M.noteStep(studio.st.set.pieces[1], "Pings", 5)`) === 71, "its bar on the lane dragged three steps on");
+  check(await js(`studio.M.noteStep(studio.st.set.pieces[1], "Pings", 5)`) === 71, "its bar on the lane, opened, dragged three steps on");
   await page.mouse.move(...await cell(5, 7)); await page.mouse.down(); await page.mouse.move(...await cell(9, 7), { steps: 6 }); await page.mouse.up();
   check(await js(`JSON.stringify(studio.M.noteList(studio.st.set.pieces[1], "Pings").find((n) => n.s === 5))`) === '{"s":5,"len":5,"b":71}', "the roll: a note already there dragged: held longer");
   await page.mouse.click(...await cell(5, 7)); check(await js(`studio.M.noteStep(studio.st.set.pieces[1], "Pings", 5)`) === 0, "and clicked: gone");
@@ -90,18 +93,18 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   const level = await js(`(async () => { const c = new OfflineAudioContext(1, 1, 44100); return c.sampleRate; })()`); check(level === 44100, "audio at the FM-1's rate");
   // the right sidebar: Frequency follows the lane and the page, and the notes; its sections fold
   const text = () => page.locator("#freq-text").innerText(), lit = () => js(`(() => { const c = document.querySelector("#frequency canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 2] > 200) n++; return n; })()`);
-  await page.click("[data-track=Chord] button >> nth=0"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "CHORD", "Frequency: the chord's, its lane chosen");
+  await page.click("[data-track=Chord] [data-name]"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "CHORD", "Frequency: the chord's, its lane chosen");
   const seen = async () => { for (let i = 0; i < 100; i++) { if (await lit() > 40) return true; await sleep(60); } return false; };
   check(await seen(), "the filter now is drawn as the chord strikes"); await shot("playing-frequency");
-  await page.click("[data-track=Synth] button >> nth=0"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "SYNTH", "the synth's, its lane chosen");
+  await page.click("[data-track=Synth] [data-name]"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "SYNTH", "the synth's, its lane chosen");
   const was = await text(); await page.locator("#pn-knobs [role=slider]").nth(1).focus(); for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown"); check(await text() !== was, "its Cutoff turned: the filter follows"); await shot("frequency-synth");
   await page.click("#frequency >> text=Chord"); check(await page.locator("#frequency [aria-pressed=true]").innerText() === "CHORD", "or picked there");
   await page.click("#right [aria-expanded] >> text=Evolution"); check(!await page.locator("#evolution").count() && await page.locator("#frequency").count() === 1, "Evolution folded on its own");
   await page.click("[title='Fold the right sidebar']"); check(!await page.locator("#right").count(), "the whole of it folded"); await shot("right-folded");
   await page.click("[aria-label='Right sidebar, folded'] >> text=Evolution"); check(await page.locator("#evolution").count() === 1, "opened again at Evolution");
-  await page.click("[data-track=Kick] button >> nth=0");
+  await page.click("[data-track=Kick] [data-name]");
   await shot("playing"); await page.click("#play"); await is("!studio.st.playing", "stopped");
-  await page.click("[data-track=Synth] button >> nth=0"); await is("studio.st.emuView === 'Play'", "the synth's page"); check(await lit() === 0, "nothing sounds: no filter now");
+  await page.click("[data-track=Synth] [data-name]"); await is("studio.st.emuView === 'Play'", "the synth's page"); check(await lit() === 0, "nothing sounds: no filter now");
   const k = await page.locator("#panel [data-k='7']").boundingBox(); await page.mouse.move(k.x + 10, k.y + k.height - 6); await page.mouse.down(); check(await seen(), "a key held, not playing: the synth's filter now"); await page.mouse.up();
   await page.click("#emu-on"); await is("!studio.st.emuOn", "BLN-1 off");
 
@@ -175,7 +178,7 @@ await run("ui", {}, async ({ app, page, js, is, shot, tmp, errors }) => {
   check(await js(`navigator.permissions.query({ name: "camera" }).then((p) => p.state)`) === "denied", "the camera isn't");
   check(await js(`fetch("app://studio/../package.json").then((r) => r.status)`) === 404 && await js(`fetch("app://studio/%2e%2e%2fpackage.json").then((r) => r.status)`) === 404, "no file outside the page is served");
   check(errors.splice(0).every((e) => /404/.test(e)), "(those two refusals are the only errors)");
-  await page.click("[data-track=Kick] >> text=Kick"); await js("studio.st.dirty = true");
+  await page.click("[data-track=Kick] [data-name]"); await js("studio.st.dirty = true");
   await app.evaluate(({ dialog }) => { globalThis.asked = 0; dialog.showMessageBoxSync = () => { globalThis.asked++; return 0; }; });
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].close(); }); await sleep(500);
   check(await app.evaluate(() => globalThis.asked) === 1 && await js("!!studio.st.set"), "closing with a set not saved asks, and stays");

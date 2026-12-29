@@ -15,8 +15,8 @@ import * as M from "../studio/model.js";
 import { Btn, Cap, cn, Row, Seg, Select } from "./bits.jsx";
 import { PLAYS } from "./Evolution.jsx";
 import { Knob } from "./Knob.jsx";
-import { BarPager, ChordSteps, NoiseSteps } from "./Lanes.jsx";
 import { Playhead } from "./Playhead.jsx";
+import { BarPager, ChordSteps, NoiseSteps } from "./StepGrid.jsx";
 import { Title, Win } from "./Win.jsx";
 
 const S16 = Array.from({ length: 16 }, (_, s) => s);

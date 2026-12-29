@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sixteen steps. On a lane they are quiet: a dot where nothing is, a block where a note is. In an instrument's window
 // (boxed) each has its box. Orange is written; grey is BLN-1's own (home).
+import { chordShown } from "../engine/chords.js";
+import { clickStrike, isWritten, noiseCells, strikeCells } from "../engine/notes.js";
+import { bump, st } from "../engine/state.js";
+import * as M from "../studio/model.js";
 import { cn } from "./bits.jsx";
 
 const TONE = { on: "bg-accent", accent: "bg-accent shadow-[inset_0_0_0_2px_var(--color-ink)]", tie: "bg-[#a8401a]", home: "bg-[#8d8a84]", hometie: "bg-[#5a5853]" };
@@ -28,3 +32,16 @@ export function StepGrid({ cells, home, text, title, onPress, boxed }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------- what the instruments' windows show
+// 1 | 2 …: which bar is shown
+export const Pager = ({ names, at, onPick, title }) => names.map((n, i) => (
+  <button key={i} type="button" title={title(n, i)} onClick={(e) => { e.stopPropagation(); onPick(i); }} className={cn("ml-1 px-1 py-px text-[11px] text-muted", i === at && "font-semibold text-accent")}>{n}</button>));
+export const BarPager = ({ of, bars }) => bars > 1 && <Pager names={Array.from({ length: bars }, (_, i) => i + 1)} at={Math.min(st.page[of], bars - 1)} onPick={(i) => { st.page[of] = i; bump(); }} title={(n) => `Bar ${n}`} />;
+export function ChordSteps({ p, boxed }) {
+  const mine = isWritten(p, "Chord"), name = chordShown(p);
+  return <StepGrid cells={strikeCells(p)} home={!mine} boxed={boxed} text={() => name} onPress={M.hasNotes() ? (s) => clickStrike(p, s) : null}
+    title={(c, s) => `Chord, step ${s + 1}: ${c.attack ? (name || "struck") + (c.accent ? ", accent" : "") : "rest"}${mine || !M.hasNotes() ? "" : ". Click to write these strikes."}`} />;
+}
+export const NoiseSteps = ({ p, boxed }) => <StepGrid cells={noiseCells(p)} home boxed={boxed}
+  title={(c, s) => `Noise, bar ${(st.page.noise & 1) + 1} step ${s + 1}: ${c.attack ? "a hit" : "rest"}. BLN-1 turns and nudges these each phrase.`} />;

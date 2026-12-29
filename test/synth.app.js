@@ -11,7 +11,7 @@ await run("synth", { fm1: "wait 600\n" }, async ({ page, js, is, link, shot, tmp
   const rec = () => js("JSON.stringify(studio.M.recording(studio.st.set.pieces[studio.st.piece]))"), lib = path.join(tmp, "library"), name = await js("studio.st.item.name");
   const hold = async (k, ms) => { const b = await page.locator(`[data-k="${k}"]`).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height - 6); await page.mouse.down(); await sleep(ms); await page.mouse.up(); };
   const pad = (n) => page.click(`[data-pad="${n}"]`);
-  await page.click("[data-track=Synth] button >> nth=0"); check(/Press REC below/.test(await page.locator("[data-track=Synth]").innerText()) && await rec() === "null", "the Synth lane: nothing recorded");
+  await page.click("[data-track=Synth] [data-name]"); check(/Press REC below/.test(await page.locator("[data-track=Synth]").innerText()) && await rec() === "null", "the Synth lane: nothing recorded");
   await pad("PLAY"); await is("studio.st.playing", "it plays", 12000); await sleep(600);
   check(!await js("studio.st.dirty"), "nothing changed by that");
   // REC listens, for as long as it takes; REC again: the loop. A first note just before the bar is in it
@@ -37,7 +37,7 @@ await run("synth", { fm1: "wait 600\n" }, async ({ page, js, is, link, shot, tmp
   await page.click("#undo"); await page.click("#undo"); check(await rec() === "null", "Undo twice: before the recording"); 
   await js(`(() => { studio.M.setRecording(studio.st.set.pieces[0], ${JSON.stringify(got)}); studio.st.dirty = true; })()`);
   await js("document.querySelectorAll('#timeline [role=tab]')[1].click()"); await sleep(1200); await js("document.querySelectorAll('#timeline [role=tab]')[0].click()"); await sleep(1200); await js("studio.st.dirty = true");
-  await page.click("[data-track=Synth] button >> nth=0");
+  await page.click("[data-track=Synth] [data-name]");
   check(await page.locator("#synth-rec").count() === 1, "shown on its lane"); await shot("synth-recorded");
   await page.locator("#pn-knobs [role=slider]").nth(1).focus(); for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowUp"); await sleep(1200);
   const cut = await js("studio.st.pn.v.cut"), now = JSON.parse(await rec());
@@ -54,7 +54,7 @@ await run("synth", { fm1: "wait 600\n" }, async ({ page, js, is, link, shot, tmp
   // the app opened again: it's there, and the emulator loops it
   await page.reload(); await is("window.studio && studio.st.set && studio.M.recording(studio.st.set.pieces[0])", "opened again: it's there", 9000);
   check(await rec() === JSON.stringify(now) && await js("studio.st.pn.v.cut") === cut, "with all its notes and its sound");
-  await page.click("[data-track=Synth] button >> nth=0"); await pad("PLAY"); await is("studio.st.playing", "it plays", 12000);
+  await page.click("[data-track=Synth] [data-name]"); await pad("PLAY"); await is("studio.st.playing", "it plays", 12000);
   await is("studio.st.btn >> 11 & 1", "REC's light: it loops", 6000); check(!await js("studio.st.dirty") && await rec() === JSON.stringify(now), "still as it was saved");
 
   // Sync: checked first, what stays here is said
