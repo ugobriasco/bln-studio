@@ -10,13 +10,12 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 
-const sh = promisify(execFile), FEEDS = ["latest", "tags/main-build"];   // (the last release, the last build of main)
+const sh = promisify(execFile), LATEST = "latest/download/", MAIN = "download/main-build/";   // (the last release, the last build of main)
+export const CHANNELS = { releases: [LATEST], dev: [LATEST, MAIN] };     // (dev: a release made of main's head is newer than main's build of it)
 
 // the newest build for this Mac above `build`; null if there is none. (versions of main end in a hash: only `build` orders them)
 export const newest = (feeds, build, arch) => feeds.filter((f) => f && Number.isInteger(f.build) && f.build > build && f.files?.[arch])
   .sort((a, b) => b.build - a.build)[0] || null;
-
-class Locked extends Error {}
 
 // why the app at `bundle` can't be replaced, or ""
 export function stuck(bundle) {
@@ -48,58 +47,59 @@ async function unpack(zip, dir, { id, version }) {
 }
 
 // updates: where the releases are; build: this app's; bundle: its .app; dir: a folder of the updater's own; tell(state): told of
-// each change. State: { step: "" | "checking" | "downloading" | "ready" | "locked", version, error }.
-// "locked": the repository is private, and there is no token, or not a good one. The token is a file of its own, readable by this
-// user only: the Keychain would ask again after each update, as every build's signature is another.
-export function updater({ fetch, updates, build, id, bundle, dir, tokenFile, arch = process.arch, tell = () => {}, unpackWith = unpack }) {
+// each change. State: { step: "" | "checking" | "downloading" | "ready", version, error, channel }
+// The channel (CHANNELS) is kept in channelFile. Until it's chosen, it is the kind of build this is: `dev`, one of main or not.
+export function updater({ fetch, updates, build, id, bundle, dir, channelFile, dev = false, arch = process.arch, tell = () => {}, unpackWith = unpack }) {
   const failed = path.join(dir, "failed.json");
-  let state = { step: "", version: "", error: "" }, ready = null, busy = null, bad = null;
+  let channel = dev ? "dev" : "releases";
+  try { const c = fs.readFileSync(channelFile, "utf8"); if (Object.hasOwn(CHANNELS, c)) channel = c; } catch { fs.writeFileSync(channelFile, channel); }
+  let state = { step: "", version: "", error: "", channel }, ready = null, busy = null, bad = null;
   const set = (s) => { state = { ...state, ...s }; tell(state); };
   try { bad = JSON.parse(fs.readFileSync(failed, "utf8")); } catch { /* the last update went well */ }
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });   // (the app before this one, too)
   if (bad) fs.writeFileSync(failed, JSON.stringify(bad));
 
-  const token = () => { try { return fs.readFileSync(tokenFile, "utf8").trim(); } catch { return ""; } };
-  async function ask(url, accept, ms) {
-    const t = token(), r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(ms), headers: { accept, ...(t && { authorization: `Bearer ${t}` }) } });
-    if (r.status === 401) throw new Locked("GitHub doesn't take the token: it is wrong, or has expired.");
+  async function get(url, ms) {
+    const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(ms) });
     if (!r.ok && r.status !== 404) throw new Error(`GitHub answered ${r.status}.`);
-    return r.ok ? r : null;                          // (404: none published yet, or being replaced; or a private repository, and no way in)
+    return r.ok ? r : null;                          // (404: none published yet, or just being replaced)
   }
-  const asset = (release, name, ms) => { const a = release.assets.find((x) => x.name === name); return a ? ask(a.url, "application/octet-stream", ms) : null; };
-  async function feed(at) {
-    const release = await (await ask(updates + at, "application/vnd.github+json", 20e3))?.json(), f = release && await (await asset(release, "latest.json", 20e3))?.json();
-    return f && { ...f, release };
-  }
+  const feed = async (at) => (await get(`${updates}${at}latest.json`, 20e3))?.json();
   async function look(asked) {
     const back = ready ? { step: "ready", version: ready.version } : { step: "", version: "" };
     let tmp = "";
     try {
       const why = stuck(bundle); if (why) throw new Error(why);
       set({ step: ready ? "ready" : "checking", error: "" });
-      const feeds = await Promise.all(FEEDS.map(feed)), f = newest(feeds, ready ? ready.build : build, arch);
-      if (!feeds.some(Boolean) && !await ask(updates, "application/vnd.github+json", 20e3)) throw new Locked(token() ? "The token doesn't open the repository." : "The updates need a GitHub token.");
+      const feeds = await Promise.all(CHANNELS[channel].map(feed)), f = newest(feeds, ready ? ready.build : build, arch);
+      if (!feeds.some(Boolean)) throw new Error("There are no builds on GitHub.");
       if (!f) return set(back);
       if (bad && bad.build === f.build && !asked) throw new Error(bad.why);   // (it couldn't be put in place: not fetched again and again)
       if (!ready) set({ step: "downloading", version: f.version });
       tmp = path.join(dir, String(f.build)); fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
       const zip = path.join(tmp, "update.zip"), file = f.files[arch];
-      const r = await asset(f.release, file.name, 30 * 60e3);
+      const r = await get(`${updates}download/${f.tag}/${file.name}`, 30 * 60e3);
       if (!r) throw new Error("The download isn't there.");   // (just replaced by a newer one: the next look finds that)
       await download(r, file, zip);
       const app = await unpackWith(zip, path.join(tmp, "app"), { id, version: f.version });
       fs.rmSync(zip);
-      const before = ready; ready = { app, build: f.build, version: f.version };
+      const before = ready; ready = { app, build: f.build, version: f.version, tag: f.tag };
       if (before) fs.rmSync(path.join(dir, String(before.build)), { recursive: true, force: true });
       set({ step: "ready", version: f.version });
     } catch (e) {
       if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
-      set({ ...back, ...(e instanceof Locked && !ready && { step: "locked" }), error: e.message });
+      set({ ...back, error: e.message });
     }
   }
   return {
     state: () => state,
-    setToken(t) { if (t) fs.writeFileSync(tokenFile, t, { mode: 0o600 }); else fs.rmSync(tokenFile, { force: true }); },
+    async setChannel(c) {
+      if (!Object.hasOwn(CHANNELS, c) || c === channel) return;
+      channel = c; fs.writeFileSync(channelFile, c); set({ channel });
+      await busy;
+      if (ready && c === "releases" && ready.tag === "main-build") { fs.rmSync(path.join(dir, String(ready.build)), { recursive: true, force: true }); ready = null; set({ step: "", version: "" }); }
+      await this.check(true);
+    },
     check: (asked = false) => (busy ||= look(asked).finally(() => { busy = null; })),
     // as the app quits: the new one in its place. False if there is none, or it couldn't be
     install() {

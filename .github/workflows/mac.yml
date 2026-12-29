@@ -1,5 +1,5 @@
 # The Mac app. A tag v1.2.3 on main: a release with the .dmg. A push to main: 1.2.3-<hash>, which the apps installed update to.
-# How the apps get at them, this repository being private: docs/agents/releases.md.
+# How the apps get at them: docs/agents/releases.md.
 # Mac minutes cost ten times Linux ones: a pull request builds only when it touches how the app is built or updated.
 name: Mac app
 on:

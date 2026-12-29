@@ -20,8 +20,11 @@ sets without an FM-1, and offline. To try the idea in a browser first, there is 
 3. macOS blocks it the first time, as it isn't signed with an Apple developer account. Go to System Settings > Privacy &
    Security, scroll down, and press **Open Anyway**.
 
-From then on it updates itself, to the newest build of this repository and not only to releases. When a new version is
-ready, **Restart to update** shows in the bar; it also installs when you quit. To look for one yourself: Settings > **About BLN Studio**, which also shows the version you have.
+From then on it updates itself. When a new version is ready, **Restart to update** shows in the bar; it also installs
+when you quit.
+
+Settings > **About BLN Studio** shows the version you have, looks for a newer one, and sets which ones you get: **Releases
+only**, or **Dev**, every change as soon as it's built.
 
 ## Run it from the source
 
